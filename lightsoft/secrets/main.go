@@ -42,7 +42,7 @@ func main() {
 	}
 	defer st.Close()
 
-	s := &server{cfg: cfg, api: newMulticaClient(cfg.APIURL), store: st, box: box}
+	s := &server{cfg: cfg, api: newMulticaClient(cfg.APIURL), store: st, box: box, gh: newGitHubClient(cfg.GitHubAPIURL)}
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           s.routes(),
@@ -60,7 +60,7 @@ func main() {
 		_ = srv.Shutdown(shutdownCtx)
 	}()
 
-	log.Printf("lightsoft-secrets listening on %s%s (api %s, public %s)", cfg.Addr, PathPrefix, cfg.APIURL, cfg.PublicURL)
+	log.Printf("lightsoft-secrets listening on %s%s (api %s, public %s, internal routes %v)", cfg.Addr, PathPrefix, cfg.APIURL, cfg.PublicURL, cfg.InternalToken != "")
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}

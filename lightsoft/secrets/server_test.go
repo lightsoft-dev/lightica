@@ -18,16 +18,18 @@ import (
 )
 
 const (
-	wsID    = "11111111-1111-4111-8111-111111111111"
-	otherWS = "22222222-2222-4222-8222-222222222222"
-	alice   = "a0000000-0000-4000-8000-000000000001" // member, owns agentA
-	bob     = "b0000000-0000-4000-8000-000000000002" // member, owns agentB
-	carol   = "c0000000-0000-4000-8000-000000000003" // admin
-	erin    = "e0000000-0000-4000-8000-000000000005" // not in the workspace
-	agentA  = "aa000000-0000-4000-8000-00000000000a"
-	agentB  = "bb000000-0000-4000-8000-00000000000b"
-	agentC  = "cc000000-0000-4000-8000-00000000000c" // archived
-	squadS  = "55000000-0000-4000-8000-000000000005" // members: agentB, bob
+	wsID     = "11111111-1111-4111-8111-111111111111"
+	otherWS  = "22222222-2222-4222-8222-222222222222"
+	alice    = "a0000000-0000-4000-8000-000000000001" // member, owns agentA
+	bob      = "b0000000-0000-4000-8000-000000000002" // member, owns agentB
+	carol    = "c0000000-0000-4000-8000-000000000003" // admin
+	erin     = "e0000000-0000-4000-8000-000000000005" // not in the workspace
+	agentA   = "aa000000-0000-4000-8000-00000000000a"
+	agentB   = "bb000000-0000-4000-8000-00000000000b"
+	agentC   = "cc000000-0000-4000-8000-00000000000c" // archived
+	squadS   = "55000000-0000-4000-8000-000000000005" // members: agentB, bob
+	rtAlice  = "71000000-0000-4000-8000-000000000001" // alice's own runtime
+	rtShared = "72000000-0000-4000-8000-000000000002" // carol's shared runtime (mac-studio)
 
 	origin = "https://mac-studio.taile83671.ts.net:3444"
 )
@@ -96,6 +98,11 @@ func (f *fakeMultica) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, members)
 	case p == "/api/agents":
 		writeJSON(w, 200, agents)
+	case p == "/api/runtimes":
+		writeJSON(w, 200, []apiRuntime{
+			{ID: rtAlice, Name: "alice-mbp", OwnerID: strPtr(alice)},
+			{ID: rtShared, Name: "mac-studio", OwnerID: strPtr(carol)},
+		})
 	case p == "/api/squads":
 		writeJSON(w, 200, []apiSquad{{ID: squadS}})
 	case p == "/api/squads/"+squadS+"/members":
@@ -197,12 +204,15 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
+	gh := httptest.NewServer(fakeGitHub{})
+	t.Cleanup(gh.Close)
 	cfg := Config{
 		APIURL:         api.URL,
 		AllowedOrigins: map[string]bool{origin: true},
 		PublicURL:      "https://example.test/lightsoft-secrets",
+		InternalToken:  testInternalToken,
 	}
-	s := &server{cfg: cfg, api: newMulticaClient(api.URL), store: st, box: box}
+	s := &server{cfg: cfg, api: newMulticaClient(api.URL), store: st, box: box, gh: newGitHubClient(gh.URL)}
 	srv := httptest.NewServer(s.routes())
 	t.Cleanup(srv.Close)
 	return &harness{t: t, srv: srv, s: s, fake: fake, dbDir: dir}

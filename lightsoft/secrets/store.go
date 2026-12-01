@@ -82,7 +82,7 @@ func openStore(path string) (*store, error) {
 	// One connection serializes writes; the team-sized load does not need more,
 	// and it rules out SQLITE_BUSY between our own connections.
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + githubIdentitySchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("init schema: %w", err)
 	}

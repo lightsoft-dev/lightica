@@ -40,6 +40,7 @@ type server struct {
 	api   *multicaClient
 	store *store
 	box   *sealer
+	gh    *githubClient
 }
 
 func (s *server) routes() http.Handler {
@@ -60,6 +61,10 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("DELETE "+w+"/agents/{agent}/enroll", s.human(s.handleUnenroll))
 	mux.HandleFunc("GET "+w+"/audit", s.human(s.handleAudit))
 	mux.HandleFunc("GET "+w+"/audit/agents", s.human(s.handleAgentSummaries))
+	mux.HandleFunc("GET "+w+"/github-identity", s.human(s.handleGetGitHubIdentity))
+	mux.HandleFunc("PUT "+w+"/github-identity", s.human(s.handlePutGitHubIdentity))
+	mux.HandleFunc("DELETE "+w+"/github-identity", s.human(s.handleDeleteGitHubIdentity))
+	mux.HandleFunc("POST /internal/github-identity/resolve", s.internalOnly(s.handleResolve))
 
 	mux.HandleFunc("GET "+PathPrefix+"/v1/secrets", s.agentOnly(s.handleAgentList))
 	mux.HandleFunc("GET "+PathPrefix+"/v1/secrets/{name}", s.agentOnly(s.handleAgentRead))

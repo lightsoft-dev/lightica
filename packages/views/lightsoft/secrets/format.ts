@@ -37,6 +37,10 @@ export const ACTION_LABELS: Record<string, string> = {
   "secret.read": "에이전트 조회",
   "agent.enroll": "에이전트 연결",
   "agent.unenroll": "연결 해제",
+  "github.connect": "GitHub 연결",
+  "github.update": "GitHub 연결 변경",
+  "github.disconnect": "GitHub 연결 해제",
+  "github.inject": "GitHub 계정 사용",
 };
 
 export function actionLabel(action: string): string {
@@ -46,5 +50,6 @@ export function actionLabel(action: string): string {
 export function resultLabel(result: string): string {
   if (result === "ok") return "성공";
   if (result === "denied") return "거부";
+  if (result === "skipped") return "건너뜀";
   return result;
 }

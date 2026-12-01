@@ -145,7 +145,7 @@ const enrollmentSchema = z.object({
   last_used_at: z.string().nullable().catch(null),
 });
 
-const auditEventSchema = z.object({
+export const auditEventSchema = z.object({
   id: z.string(),
   created_at: z.string(),
   secret_id: z.string().nullable().catch(null),
@@ -180,11 +180,11 @@ export class SecretsApiError extends Error {
   }
 }
 
-function wsPath(wsId: string, path: string): string {
+export function secretsWsPath(wsId: string, path: string): string {
   return `${secretsServiceUrl()}/api/w/${encodeURIComponent(wsId)}${path}`;
 }
 
-async function request(
+export async function secretsRequest(
   method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
   url: string,
   body?: unknown,
@@ -251,7 +251,7 @@ function parseSecret(data: unknown, endpoint: string): SecretMeta {
 
 export const secretsApi = {
   async list(wsId: string): Promise<SecretList> {
-    const data = await request("GET", wsPath(wsId, "/secrets"));
+    const data = await secretsRequest("GET", secretsWsPath(wsId, "/secrets"));
     return parseWithFallback<SecretList>(
       data,
       secretListSchema,
@@ -263,7 +263,7 @@ export const secretsApi = {
     wsId: string,
     input: { name: string; description: string; value: string; grants: Grant[] },
   ): Promise<SecretMeta> {
-    const data = await request("POST", wsPath(wsId, "/secrets"), input);
+    const data = await secretsRequest("POST", secretsWsPath(wsId, "/secrets"), input);
     return parseSecret(data, "lightsoft-secrets POST /secrets");
   },
   async update(
@@ -271,28 +271,28 @@ export const secretsApi = {
     id: string,
     input: { description?: string; value?: string },
   ): Promise<SecretMeta> {
-    const data = await request("PATCH", wsPath(wsId, `/secrets/${encodeURIComponent(id)}`), input);
+    const data = await secretsRequest("PATCH", secretsWsPath(wsId, `/secrets/${encodeURIComponent(id)}`), input);
     return parseSecret(data, "lightsoft-secrets PATCH /secrets/{id}");
   },
   async setGrants(wsId: string, id: string, grants: Grant[]): Promise<SecretMeta> {
-    const data = await request(
+    const data = await secretsRequest(
       "PUT",
-      wsPath(wsId, `/secrets/${encodeURIComponent(id)}/grants`),
+      secretsWsPath(wsId, `/secrets/${encodeURIComponent(id)}/grants`),
       { grants },
     );
     return parseSecret(data, "lightsoft-secrets PUT /secrets/{id}/grants");
   },
   async remove(wsId: string, id: string): Promise<void> {
-    await request("DELETE", wsPath(wsId, `/secrets/${encodeURIComponent(id)}`));
+    await secretsRequest("DELETE", secretsWsPath(wsId, `/secrets/${encodeURIComponent(id)}`));
   },
   async reveal(wsId: string, id: string): Promise<string> {
-    const data = await request("POST", wsPath(wsId, `/secrets/${encodeURIComponent(id)}/reveal`));
+    const data = await secretsRequest("POST", secretsWsPath(wsId, `/secrets/${encodeURIComponent(id)}/reveal`));
     const parsed = z.object({ value: z.string() }).safeParse(data);
     if (!parsed.success) throw new SecretsApiError(500, "값을 읽지 못했습니다.");
     return parsed.data.value;
   },
   async enrollments(wsId: string): Promise<Enrollment[]> {
-    const data = await request("GET", wsPath(wsId, "/agents"));
+    const data = await secretsRequest("GET", secretsWsPath(wsId, "/agents"));
     return parseWithFallback<{ enrollments: Enrollment[] }>(
       data,
       z.object({ enrollments: z.array(enrollmentSchema) }),
@@ -301,10 +301,10 @@ export const secretsApi = {
     ).enrollments;
   },
   async enroll(wsId: string, agentId: string): Promise<void> {
-    await request("POST", wsPath(wsId, `/agents/${encodeURIComponent(agentId)}/enroll`));
+    await secretsRequest("POST", secretsWsPath(wsId, `/agents/${encodeURIComponent(agentId)}/enroll`));
   },
   async unenroll(wsId: string, agentId: string): Promise<void> {
-    await request("DELETE", wsPath(wsId, `/agents/${encodeURIComponent(agentId)}/enroll`));
+    await secretsRequest("DELETE", secretsWsPath(wsId, `/agents/${encodeURIComponent(agentId)}/enroll`));
   },
   async audit(wsId: string, filter: AuditFilter, before?: string): Promise<AuditPage> {
     const params = new URLSearchParams();
@@ -313,7 +313,7 @@ export const secretsApi = {
     }
     if (before) params.set("before", before);
     params.set("limit", "50");
-    const data = await request("GET", wsPath(wsId, `/audit?${params.toString()}`));
+    const data = await secretsRequest("GET", secretsWsPath(wsId, `/audit?${params.toString()}`));
     return parseWithFallback<AuditPage>(
       data,
       auditPageSchema,
@@ -322,7 +322,7 @@ export const secretsApi = {
     );
   },
   async agentSummaries(wsId: string): Promise<AgentAccessSummary[]> {
-    const data = await request("GET", wsPath(wsId, "/audit/agents"));
+    const data = await secretsRequest("GET", secretsWsPath(wsId, "/audit/agents"));
     return parseWithFallback<{ agents: AgentAccessSummary[] }>(
       data,
       z.object({ agents: z.array(agentSummarySchema) }),

@@ -23,6 +23,16 @@ if [ ! -s "$APP_DIR/master.key" ]; then
   echo "  back it up offline now (e.g. print it). Without it no stored secret can be recovered."
 fi
 
+# The fork backend presents this token on the internal GitHub-connection route
+# (LIGH-576). It goes into ~/.multica/server/.env as
+# LIGHTSOFT_SECRETS_INTERNAL_TOKEN; see README. Never printed here.
+if [ ! -s "$APP_DIR/internal.token" ]; then
+  openssl rand -hex 32 > "$APP_DIR/internal.token.new"
+  chmod 600 "$APP_DIR/internal.token.new"
+  mv "$APP_DIR/internal.token.new" "$APP_DIR/internal.token"
+  echo "created $APP_DIR/internal.token (copy it into ~/.multica/server/.env as LIGHTSOFT_SECRETS_INTERNAL_TOKEN)"
+fi
+
 (cd "$SRC_DIR" && go build -trimpath -o "$APP_DIR/bin/lightsoft-secrets-server.new" .)
 (cd "$SRC_DIR" && go build -trimpath -o "$APP_DIR/bin/lightsoft-secrets.new" ./cmd/lightsoft-secrets)
 mv "$APP_DIR/bin/lightsoft-secrets-server.new" "$APP_DIR/bin/lightsoft-secrets-server"

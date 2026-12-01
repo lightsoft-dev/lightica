@@ -51,6 +51,13 @@ type apiAgent struct {
 	ArchivedAt  *string `json:"archived_at"`
 }
 
+type apiRuntime struct {
+	ID         string  `json:"id"`
+	Name       string  `json:"name"`
+	CustomName *string `json:"custom_name"`
+	OwnerID    *string `json:"owner_id"`
+}
+
 type apiSquad struct {
 	ID string `json:"id"`
 }
@@ -162,4 +169,10 @@ func (c *multicaClient) agentEnv(ctx context.Context, token, workspaceID, agentI
 func (c *multicaClient) putAgentEnv(ctx context.Context, token, workspaceID, agentID string, env map[string]string) error {
 	return c.do(ctx, http.MethodPut, token, workspaceID, "/api/agents/"+url.PathEscape(agentID)+"/env",
 		map[string]any{"custom_env": env}, nil)
+}
+
+func (c *multicaClient) runtimes(ctx context.Context, token, workspaceID string) ([]apiRuntime, error) {
+	var rts []apiRuntime
+	err := c.do(ctx, http.MethodGet, token, workspaceID, "/api/runtimes", nil, &rts)
+	return rts, err
 }

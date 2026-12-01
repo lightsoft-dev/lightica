@@ -29,7 +29,7 @@
 - 팀 데스크톱 앱 **Lightica**(팀 클라이언트 서버에 붙는 서명·공증된 macOS 앱)의 빌드·배포는 `lightsoft/desktop/README.md`에 있습니다. 릴리스는 `lightsoft/desktop/release.sh`가 `/lightica/` 피드에 게시하고, 설치된 앱은 그 피드에서 새 버전을 찾습니다.
 - 팀 빌드 버전은 `<upstream 릴리스>-<YYYYMMDD>[.N]`(예: `0.11.0-20261119`)이고 `lightsoft/version.sh` 한 곳에서 계산합니다. Lightica와 번들 CLI가 이 버전을 씁니다.
 - 구독 한도(팀 → 구독 한도)는 `lightsoft/usage/README.md`에 설치·계정 설정·규칙이 있습니다. Claude Max와 Codex 계정의 세션·주간 한도 사용률과 추이를 보여 줍니다. 서비스는 `bash lightsoft/usage/install.sh`로 갱신하고, 화면은 팀 클라이언트 이미지에 들어 있습니다.
-- 시크릿 매니저(팀 → 시크릿)는 `lightsoft/secrets/README.md`에 설치·규칙·에이전트 사용법이 있습니다. 서비스는 `bash lightsoft/secrets/install.sh`로 갱신하고, 화면은 팀 클라이언트 이미지에 들어 있습니다. 마스터 키(`~/.multica/secrets/master.key`)는 DB와 따로 오프라인에 보관합니다.
+- 시크릿 매니저(팀 → 시크릿)는 `lightsoft/secrets/README.md`에 설치·규칙·에이전트 사용법이 있습니다. 사람별 GitHub 연결(설정 → 계정, LIGH-576)도 이 서비스에 저장합니다. 서비스는 `bash lightsoft/secrets/install.sh`로 갱신하고, 화면은 팀 클라이언트 이미지에 들어 있습니다. 마스터 키(`~/.multica/secrets/master.key`)는 DB와 따로 오프라인에 보관합니다.
 
 - 컨테이너 안에서 서버 측 API 요청은 `REMOTE_API_URL=http://host.docker.internal:8080`으로 보냅니다. 운영 compose 네트워크에는 붙지 않습니다.
 - 운영 backend는 WebSocket Origin을 `~/.multica/server/.env`의 `CORS_ALLOWED_ORIGINS`로 검사합니다. 여기에 `https://mac-studio.taile83671.ts.net:3444`, `http://localhost:13000`, `http://localhost:13100`을 추가했습니다(LIGH-99).
@@ -74,6 +74,14 @@ make web-dev    # http://localhost:13100, API는 운영 127.0.0.1:8080
 - 설정의 단축키 녹화도 같은 규칙이라, 한글 상태에서 녹화해도 `E`로 저장됩니다. 예전에 `ㄷ`처럼 한글로 저장된 단축키도 계속 동작합니다.
 - 코드는 `packages/core/shortcuts/definitions.ts`의 `eventKey` 한 곳입니다. 글자를 직접 비교하던 곳(첨부 미리보기 `G`/`I`, 산출물 개요 `G`, 피커의 `Ctrl+N/J/P/K`)은 `shortcutFromEvent(e)?.key`로 바꿨습니다. 릴리스 merge에서 충돌이 나면 이 파일들부터 확인하세요.
 - 데스크톱 앱 고정 단축키(`⌘W` 탭 닫기, `⌘R` 새로고침 차단, `⇧⌘N` 새 창)도 같은 규칙입니다(`apps/desktop/src/main/keyboard-shortcuts.ts`의 `letterKey`). 고치기 전에는 한글 상태의 `⌘W`가 기본 메뉴의 창 닫기로 넘어갔습니다. 숫자·기호 고정 단축키(`⌘1`~`⌘9`, 줌, `⌘,`)는 한글 배열도 같은 글자를 내므로 그대로입니다.
+
+### 유저별 GitHub 연결 (LIGH-576)
+
+- 각자 **설정 → 계정 → GitHub 연결**에 fine-grained PAT를 등록하면, 그 사람이 시킨 에이전트 실행의 git commit·push와 gh가 그 사람 계정으로 나갑니다. 연결이 없거나, 에이전트 `custom_env`에 git 설정이 있거나, 허용하지 않은 runtime이면 지금처럼 runtime 머신의 계정으로 돕니다.
+- 토큰은 운영 DB가 아니라 시크릿 매니저(`github_identities`, 암호문)에 둡니다. 포크 backend가 claim 응답의 `agent.custom_env`에 합쳐 보내고, 데몬은 바꾸지 않습니다. 규칙·운영 반영 순서는 `lightsoft/secrets/README.md`의 "GitHub 연결"에 있습니다.
+- **운영 `.env`에 `LIGHTSOFT_SECRETS_INTERNAL_URL`·`LIGHTSOFT_SECRETS_INTERNAL_TOKEN`을 넣기 전에는 꺼져 있습니다.**
+- 포크 코드: `server/internal/handler/lightsoft_github_identity.go`, `lightsoft/secrets/github_identity.go`, `packages/core/lightsoft/secrets/github-identity.ts`, `packages/views/lightsoft/secrets/github-identity-section.tsx`, `apps/web/features/lightsoft/secrets-service-config.tsx`.
+- upstream 파일에는 연결 코드만 넣었습니다: `daemon.go`(`applyChatModelSelection` 다음 한 줄), `account-tab.tsx`(섹션 한 줄과 import), 웹 `settings/page.tsx`(시크릿 서비스 주소 설정 컴포넌트 한 줄). 릴리스 merge에서 충돌이 나면 이 세 곳부터 확인하세요.
 
 ## 포크 backend (운영)
 

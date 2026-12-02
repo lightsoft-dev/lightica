@@ -12,12 +12,20 @@ import (
 
 func writeProjectCreds(t *testing.T, root, envFile string) string {
 	t.Helper()
+	return writeProjectCredFiles(t, root, map[string]string{projectCredentialsEnvFile: envFile})
+}
+
+func writeProjectCredFiles(t *testing.T, root string, files map[string]string) string {
+	t.Helper()
 	dir := filepath.Join(root, testProject)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if envFile != "" {
-		if err := os.WriteFile(filepath.Join(dir, projectCredentialsEnvFile), []byte(envFile), 0o600); err != nil {
+	for name, content := range files {
+		if content == "" {
+			continue
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -26,7 +34,7 @@ func writeProjectCreds(t *testing.T, root, envFile string) string {
 
 func TestLoadProjectCredentials(t *testing.T) {
 	root := t.TempDir()
-	if pc, err := loadProjectCredentials(root, testProject); pc != nil || err != nil {
+	if pc, err := loadProjectCredentials(root, testProject, "Acme"); pc != nil || err != nil {
 		t.Fatalf("no directory: got (%v, %v), want opt-out", pc, err)
 	}
 
@@ -38,12 +46,13 @@ func TestLoadProjectCredentials(t *testing.T) {
 		"VERCEL_TOKEN='v=1'",
 		"EMPTY=",
 	}, "\n"))
-	pc, err := loadProjectCredentials(root, testProject)
+	pc, err := loadProjectCredentials(root, testProject, "Acme")
 	if err != nil || pc == nil {
 		t.Fatalf("got (%v, %v)", pc, err)
 	}
 	want := []string{
 		projectCredentialsDirEnv + "=" + dir,
+		projectTitleEnv + "=Acme",
 		"CLOUDSDK_CONFIG=" + filepath.Join(dir, "gcloud"),
 		"CLOUDFLARE_API_TOKEN=tok-123",
 		"CLOUDFLARE_ACCOUNT_ID=acc 1",
@@ -69,20 +78,76 @@ func TestLoadProjectCredentialsRejectsBadEnvFile(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
 			dir := writeProjectCreds(t, root, "OK=1\n"+content+"\n")
-			pc, err := loadProjectCredentials(root, testProject)
+			pc, err := loadProjectCredentials(root, testProject, "Acme")
 			if err == nil || !strings.Contains(err.Error(), ":2:") {
 				t.Fatalf("err = %v, want a line-2 error", err)
 			}
 			// gcloud stays scoped to the project even when the env file is broken.
-			if pc == nil || len(pc.keys) != 0 || pc.env[1] != "CLOUDSDK_CONFIG="+filepath.Join(dir, "gcloud") {
+			if pc == nil || len(pc.keys) != 0 || pc.env[2] != "CLOUDSDK_CONFIG="+filepath.Join(dir, "gcloud") {
 				t.Fatalf("pc = %+v", pc)
 			}
 		})
 	}
 }
 
+func TestLoadProjectCredentialsMapsAssentdSecrets(t *testing.T) {
+	root := t.TempDir()
+	dir := writeProjectCredFiles(t, root, map[string]string{
+		projectCredentialsEnvFile: "CLOUDFLARE_ACCOUNT_ID=acc-1\n",
+		projectCredentialsAssentdFile: strings.Join([]string{
+			"# vault names only",
+			"CLOUDFLARE_API_TOKEN=ACME_CF_TOKEN",
+			"GOOGLE_APPLICATION_CREDENTIALS=ACME_GCP_SA.FILE",
+			"PGPASSWORD=ACME_DB.password",
+		}, "\n"),
+	})
+	pc, err := loadProjectCredentials(root, testProject, "Acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		projectCredentialsDirEnv + "=" + dir,
+		projectTitleEnv + "=Acme",
+		"CLOUDSDK_CONFIG=" + filepath.Join(dir, "gcloud"),
+		"CLOUDFLARE_ACCOUNT_ID=acc-1",
+		"CLOUDFLARE_API_TOKEN=" + assentdPlaceholder,
+		"GOOGLE_APPLICATION_CREDENTIALS=" + assentdPathPlaceholder,
+		"PGPASSWORD=" + assentdPlaceholder,
+	}
+	if strings.Join(pc.env, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("env = %q, want %q", pc.env, want)
+	}
+	if strings.Join(pc.vault, ",") != "CLOUDFLARE_API_TOKEN=ACME_CF_TOKEN,GOOGLE_APPLICATION_CREDENTIALS=ACME_GCP_SA.FILE,PGPASSWORD=ACME_DB.password" {
+		t.Fatalf("vault = %v", pc.vault)
+	}
+}
+
+func TestLoadProjectCredentialsRejectsBadAssentdFile(t *testing.T) {
+	for name, content := range map[string]string{
+		"value with spaces": "CLOUDFLARE_API_TOKEN=not a name",
+		"secret value":      "CLOUDFLARE_API_TOKEN=abc-123",
+		"also in env":       "SHARED=ACME_SHARED",
+		"blocked key":       "PATH=ACME_PATH",
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			writeProjectCredFiles(t, root, map[string]string{
+				projectCredentialsEnvFile:     "SHARED=1\n",
+				projectCredentialsAssentdFile: "OK=ACME_OK\n" + content + "\n",
+			})
+			pc, err := loadProjectCredentials(root, testProject, "Acme")
+			if err == nil || !strings.Contains(err.Error(), ":2:") {
+				t.Fatalf("err = %v, want a line-2 error", err)
+			}
+			if pc == nil || len(pc.vault) != 0 || len(pc.keys) != 0 || len(pc.env) != 3 {
+				t.Fatalf("pc = %+v, want directory-only credentials", pc)
+			}
+		})
+	}
+}
+
 func TestLoadProjectCredentialsIgnoresInvalidProjectID(t *testing.T) {
-	if pc, err := loadProjectCredentials(t.TempDir(), "../escape"); pc != nil || err != nil {
+	if pc, err := loadProjectCredentials(t.TempDir(), "../escape", ""); pc != nil || err != nil {
 		t.Fatalf("got (%v, %v)", pc, err)
 	}
 }

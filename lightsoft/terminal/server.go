@@ -155,7 +155,7 @@ func (s *server) authorize(ctx context.Context, r *http.Request) (*access, *deni
 		description = *project.Description
 	}
 	dir, source := resolveStartDir(s.cfg.Home, s.cfg.DaemonID, resources, description)
-	creds, credsErr := loadProjectCredentials(s.cfg.CredentialsRoot, projectID)
+	creds, credsErr := loadProjectCredentials(s.cfg.CredentialsRoot, projectID, project.Title)
 	if credsErr != nil {
 		log.Printf("project %s credentials: %v", projectID, credsErr)
 	}
@@ -400,11 +400,7 @@ func auditFields(r *http.Request, a *access) map[string]any {
 func credentialsInfo(a *access) map[string]any {
 	info := map[string]any{"enabled": a.creds != nil}
 	if a.creds != nil {
-		keys := a.creds.keys
-		if keys == nil {
-			keys = []string{}
-		}
-		info["dir"], info["keys"] = a.creds.dir, keys
+		info["dir"], info["keys"], info["vault"] = a.creds.dir, nonNil(a.creds.keys), nonNil(a.creds.vault)
 	}
 	if a.credsErr != nil {
 		info["error"] = a.credsErr.Error()
@@ -484,3 +480,10 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 // processEnv is a seam for tests.
 var processEnv = os.Environ
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}

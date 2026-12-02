@@ -22,6 +22,12 @@ chmod 700 "$APP_DIR"
 (cd "$SRC_DIR" && go build -trimpath -o "$APP_DIR/bin/lightsoft-terminal.new" .)
 mv "$APP_DIR/bin/lightsoft-terminal.new" "$APP_DIR/bin/lightsoft-terminal"
 
+# Per-project credentials helper (LIGH-588), used from project terminals and by
+# agents on this Mac.
+CLI_DIR="${LIGHTSOFT_CRED_CLI_DIR:-$HOME/.local/bin}"
+mkdir -p "$CLI_DIR"
+install -m 0755 "$SRC_DIR/../credentials/lightsoft-cred" "$CLI_DIR/lightsoft-cred"
+
 sed -e "s|__HOME__|$HOME|g" -e "s|__DAEMON_ID__|$DAEMON_ID|g" "$SRC_DIR/$LABEL.plist" > "$PLIST"
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"

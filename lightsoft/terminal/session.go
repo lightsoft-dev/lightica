@@ -141,13 +141,20 @@ func ttyPIDs(ttyName string) []int {
 }
 
 // shellEnv builds the shell's environment from the gateway's own, without
-// Multica credentials or gateway settings.
-func shellEnv(base []string, home, shell, dir, user string) []string {
-	out := make([]string, 0, len(base)+8)
+// Multica credentials or gateway settings. overrides (the project's
+// credentials, KEY=VALUE) replace inherited values of the same name.
+func shellEnv(base []string, home, shell, dir, user, projectID string, overrides []string) []string {
+	out := make([]string, 0, len(base)+len(overrides)+9)
 	set := map[string]bool{}
+	overridden := map[string]bool{}
+	for _, kv := range overrides {
+		k, _, _ := strings.Cut(kv, "=")
+		overridden[k] = true
+	}
 	for _, kv := range base {
 		k, _, _ := strings.Cut(kv, "=")
 		if strings.HasPrefix(k, "MULTICA_") || strings.HasPrefix(k, "LIGHTSOFT_TERM_") ||
+			strings.HasPrefix(k, "LIGHTSOFT_PROJECT_") || overridden[k] ||
 			// Variables describing the gateway's own parent terminal; with
 			// TERM_PROGRAM=Apple_Terminal zsh would restore that app's sessions.
 			strings.HasPrefix(k, "TERM_") || strings.HasPrefix(k, "ITERM_") {
@@ -167,14 +174,16 @@ func shellEnv(base []string, home, shell, dir, user string) []string {
 		{"PATH", "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"},
 	}
 	for _, d := range defaults {
-		if !set[d[0]] {
+		if !set[d[0]] && !overridden[d[0]] {
 			out = append(out, d[0]+"="+d[1])
 		}
 	}
+	out = append(out, overrides...)
 	return append(out,
 		"PWD="+dir,
 		"TERM=xterm-256color",
 		"COLORTERM=truecolor",
 		"LIGHTSOFT_TERMINAL_USER="+user,
+		projectIDEnv+"="+projectID,
 	)
 }

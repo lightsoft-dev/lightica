@@ -156,6 +156,22 @@
     term.writeln(
       `\x1b[2m${info.user.email} · 탭을 닫거나 ${idleMin}분 동안 입출력이 없으면 셸이 종료됩니다.\x1b[0m`,
     );
+    const creds = info.credentials || { enabled: false };
+    if (creds.enabled) {
+      const names = ["gcloud", ...(creds.keys || [])].join(", ");
+      term.writeln(`\x1b[2m프로젝트 자격증명 사용 중: ${names}\x1b[0m`);
+      const vault = creds.vault || [];
+      if (vault.length) {
+        term.writeln(
+          `\x1b[2massentd: ${vault.join(", ")} · 쓸 때는 lightsoft-cred run -- <명령>\x1b[0m`,
+        );
+      }
+    } else {
+      term.writeln("\x1b[2m프로젝트 자격증명 없음: gcloud·wrangler 등은 이 맥 계정의 로그인을 씁니다.\x1b[0m");
+    }
+    if (creds.error) {
+      notice(`프로젝트 자격증명을 다 읽지 못했습니다: ${creds.error}`, true);
+    }
     connect();
   }
 

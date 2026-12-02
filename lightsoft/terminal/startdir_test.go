@@ -102,7 +102,9 @@ func TestShellEnvDropsMulticaCredentials(t *testing.T) {
 		"TERM=dumb",
 		"PWD=/somewhere/else",
 		"TERM_PROGRAM=Apple_Terminal",
-	}, "/home/u", "/bin/zsh", "/home/u/proj", "a@b.c")
+		"LIGHTSOFT_PROJECT_CREDENTIALS_DIR=/stale",
+		"CLOUDSDK_CONFIG=/home/u/.config/gcloud",
+	}, "/home/u", "/bin/zsh", "/home/u/proj", "a@b.c", "proj-id", []string{"CLOUDSDK_CONFIG=/creds/gcloud", "LANG=ko_KR.UTF-8"})
 	got := map[string]string{}
 	for _, kv := range env {
 		k, v, _ := strings.Cut(kv, "=")
@@ -111,7 +113,7 @@ func TestShellEnvDropsMulticaCredentials(t *testing.T) {
 		}
 		got[k] = v
 	}
-	for _, k := range []string{"MULTICA_TOKEN", "MULTICA_SERVER_URL", "LIGHTSOFT_TERM_API_URL", "TERM_PROGRAM"} {
+	for _, k := range []string{"MULTICA_TOKEN", "MULTICA_SERVER_URL", "LIGHTSOFT_TERM_API_URL", "TERM_PROGRAM", "LIGHTSOFT_PROJECT_CREDENTIALS_DIR"} {
 		if _, ok := got[k]; ok {
 			t.Errorf("%s leaked into the shell environment", k)
 		}
@@ -122,6 +124,9 @@ func TestShellEnvDropsMulticaCredentials(t *testing.T) {
 		"PWD":                     "/home/u/proj",
 		"TERM":                    "xterm-256color",
 		"LIGHTSOFT_TERMINAL_USER": "a@b.c",
+		"LIGHTSOFT_PROJECT_ID":    "proj-id",
+		"CLOUDSDK_CONFIG":         "/creds/gcloud",
+		"LANG":                    "ko_KR.UTF-8",
 	}
 	for k, v := range want {
 		if got[k] != v {

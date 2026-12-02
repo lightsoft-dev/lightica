@@ -28,6 +28,8 @@ type Config struct {
 	AuditLogPath   string
 	Shell          string
 	Home           string
+	// CredentialsRoot holds per-project CLI credentials (credentials.go).
+	CredentialsRoot string
 }
 
 func loadConfig() (Config, error) {
@@ -45,6 +47,8 @@ func loadConfig() (Config, error) {
 		AuditLogPath: env("LIGHTSOFT_TERM_AUDIT_LOG", filepath.Join(home, ".multica", "terminal", "audit.log")),
 		Shell:        env("LIGHTSOFT_TERM_SHELL", env("SHELL", "/bin/zsh")),
 		Home:         home,
+		CredentialsRoot: env("LIGHTSOFT_TERM_PROJECT_CREDENTIALS_ROOT",
+			filepath.Join(home, ".multica", "project-credentials")),
 	}
 	if cfg.IdleTimeout, err = durationEnv("LIGHTSOFT_TERM_IDLE_TIMEOUT", 15*time.Minute); err != nil {
 		return Config{}, err

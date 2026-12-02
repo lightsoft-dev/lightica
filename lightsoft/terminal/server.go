@@ -97,6 +97,10 @@ type access struct {
 	project     apiProject
 	dir         string
 	source      string
+	creds       *projectCredentials
+	// credsErr is a credentials directory that exists but could not be fully
+	// read. The shell still opens, scoped to whatever creds holds.
+	credsErr error
 }
 
 type denial struct {
@@ -151,7 +155,12 @@ func (s *server) authorize(ctx context.Context, r *http.Request) (*access, *deni
 		description = *project.Description
 	}
 	dir, source := resolveStartDir(s.cfg.Home, s.cfg.DaemonID, resources, description)
-	return &access{user: user, role: role, workspaceID: wsID, project: project, dir: dir, source: source}, nil
+	creds, credsErr := loadProjectCredentials(s.cfg.CredentialsRoot, projectID)
+	if credsErr != nil {
+		log.Printf("project %s credentials: %v", projectID, credsErr)
+	}
+	return &access{user: user, role: role, workspaceID: wsID, project: project, dir: dir, source: source,
+		creds: creds, credsErr: credsErr}, nil
 }
 
 func apiDenial(err error) *denial {
@@ -178,6 +187,7 @@ func (s *server) handleInfo(w http.ResponseWriter, r *http.Request) {
 		"project":              map[string]string{"id": a.project.ID, "title": a.project.Title},
 		"dir":                  a.dir,
 		"dir_source":           a.source,
+		"credentials":          credentialsInfo(a),
 		"idle_timeout_seconds": int(s.cfg.IdleTimeout.Seconds()),
 		"max_lifetime_seconds": int(s.cfg.MaxLifetime.Seconds()),
 	})
@@ -206,7 +216,11 @@ func (s *server) handleWS(w http.ResponseWriter, r *http.Request) {
 	defer conn.Close()
 
 	cols, rows := sizeParam(r, "cols", 80, maxCols), sizeParam(r, "rows", 24, maxRows)
-	env := shellEnv(processEnv(), s.cfg.Home, s.cfg.Shell, a.dir, a.user.Email)
+	var overrides []string
+	if a.creds != nil {
+		overrides = a.creds.env
+	}
+	env := shellEnv(processEnv(), s.cfg.Home, s.cfg.Shell, a.dir, a.user.Email, a.project.ID, overrides)
 	sh, err := startShell(s.cfg.Shell, a.dir, env, cols, rows)
 	if err != nil {
 		log.Printf("start shell: %v", err)
@@ -376,8 +390,26 @@ func auditFields(r *http.Request, a *access) map[string]any {
 		"project_title":   a.project.Title,
 		"dir":             a.dir,
 		"dir_source":      a.source,
+		"credentials":     credentialsInfo(a),
 		"tailscale_login": r.Header.Get("Tailscale-User-Login"),
 	}
+}
+
+// credentialsInfo describes the project's credentials by name only; values
+// stay in the shell environment.
+func credentialsInfo(a *access) map[string]any {
+	info := map[string]any{"enabled": a.creds != nil}
+	if a.creds != nil {
+		keys := a.creds.keys
+		if keys == nil {
+			keys = []string{}
+		}
+		info["dir"], info["keys"] = a.creds.dir, keys
+	}
+	if a.credsErr != nil {
+		info["error"] = a.credsErr.Error()
+	}
+	return info
 }
 
 func (s *server) reserve(userID string) bool {

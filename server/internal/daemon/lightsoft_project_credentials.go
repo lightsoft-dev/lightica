@@ -6,14 +6,21 @@ package daemon
 // ~/.multica/project-credentials/<project-id>/ on the daemon host. Tasks of
 // that project then get:
 //
-//   - LIGHTSOFT_PROJECT_CREDENTIALS_DIR=<dir>
-//   - CLOUDSDK_CONFIG=<dir>/gcloud, so gcloud and Application Default
-//     Credentials never fall back to the daemon user's own login;
-//   - every KEY=VALUE line of <dir>/env (CLOUDFLARE_API_TOKEN, VERCEL_TOKEN, ...).
+//   - LIGHTSOFT_PROJECT_CREDENTIALS_DIR=<dir>, LIGHTSOFT_PROJECT_TITLE=<title>
+//   - CLOUDSDK_CONFIG=<dir>/gcloud, so gcloud never falls back to the daemon
+//     user's own login;
+//   - every non-secret KEY=VALUE line of <dir>/env (CLOUDFLARE_ACCOUNT_ID, ...);
+//   - for every ENV=SECRET[.FIELD] line of <dir>/assentd, ENV set to a
+//     placeholder. The value stays in the assentd vault: the agent runs
+//     `lightsoft-cred run -- <command>`, which asks the vault owner to approve
+//     and puts the value in that one command's environment. A CLI run without
+//     the helper sees the placeholder and fails instead of using the daemon
+//     user's login.
 //
 // HOME is untouched so provider logins (Claude, Codex) keep working. The
-// project terminal gateway reads the same layout (lightsoft/terminal/
-// credentials.go); keep the two in step.
+// project terminal gateway (lightsoft/terminal/credentials.go) and the helper
+// (lightsoft/credentials/lightsoft-cred) read the same layout; keep the three
+// in step.
 
 import (
 	"bufio"
@@ -30,11 +37,18 @@ import (
 )
 
 const (
-	lightsoftProjectCredentialsEnvFile = "env"
-	lightsoftProjectCredentialsDirEnv  = "LIGHTSOFT_PROJECT_CREDENTIALS_DIR"
+	lightsoftProjectCredentialsEnvFile     = "env"
+	lightsoftProjectCredentialsAssentdFile = "assentd"
+	lightsoftProjectCredentialsDirEnv      = "LIGHTSOFT_PROJECT_CREDENTIALS_DIR"
+	lightsoftProjectTitleEnv               = "LIGHTSOFT_PROJECT_TITLE"
+	lightsoftAssentdPlaceholder            = "lightsoft-cred-run-required"
+	lightsoftAssentdPathPlaceholder        = "/nonexistent/lightsoft-cred-run-required"
 )
 
-var lightsoftEnvKeyPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var (
+	lightsoftEnvKeyPattern       = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	lightsoftVaultBindingPattern = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z][A-Za-z0-9_]*))?$`)
+)
 
 // lightsoftProjectCredentialsRoot is a variable so tests can point it at a
 // temporary directory.
@@ -51,7 +65,7 @@ var lightsoftProjectCredentialsRoot = func() (string, error) {
 // credentials directory changes nothing. A directory that exists but cannot be
 // read fails the task: running on the daemon user's own logins could deploy to
 // the wrong account.
-func applyLightsoftProjectCredentials(agentEnv map[string]string, projectID string, logger *slog.Logger) (map[string]string, error) {
+func applyLightsoftProjectCredentials(agentEnv map[string]string, projectID, projectTitle string, logger *slog.Logger) (map[string]string, error) {
 	if projectID == "" {
 		return nil, nil
 	}
@@ -59,7 +73,7 @@ func applyLightsoftProjectCredentials(agentEnv map[string]string, projectID stri
 	if err != nil {
 		return nil, fmt.Errorf("project credentials: %w", err)
 	}
-	env, err := lightsoftProjectCredentialEnv(root, projectID)
+	env, err := lightsoftProjectCredentialEnv(root, projectID, projectTitle)
 	if err != nil {
 		return nil, fmt.Errorf("project credentials: %w", err)
 	}
@@ -79,7 +93,7 @@ func applyLightsoftProjectCredentials(agentEnv map[string]string, projectID stri
 
 // lightsoftProjectCredentialEnv returns nil when <root>/<projectID> does not
 // exist.
-func lightsoftProjectCredentialEnv(root, projectID string) (map[string]string, error) {
+func lightsoftProjectCredentialEnv(root, projectID, projectTitle string) (map[string]string, error) {
 	id, err := uuid.Parse(projectID)
 	if err != nil {
 		return nil, nil
@@ -97,18 +111,50 @@ func lightsoftProjectCredentialEnv(root, projectID string) (map[string]string, e
 	}
 	env := map[string]string{
 		lightsoftProjectCredentialsDirEnv: dir,
+		lightsoftProjectTitleEnv:          projectTitle,
 		"CLOUDSDK_CONFIG":                 filepath.Join(dir, "gcloud"),
 	}
-	if err := readLightsoftProjectEnvFile(filepath.Join(dir, lightsoftProjectCredentialsEnvFile), env); err != nil {
+	seen := map[string]bool{}
+	envPath := filepath.Join(dir, lightsoftProjectCredentialsEnvFile)
+	if err := readLightsoftKeyValueFile(envPath, func(_ int, key, value string) error {
+		seen[key] = true
+		env[key] = value
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	vaultPath := filepath.Join(dir, lightsoftProjectCredentialsAssentdFile)
+	if err := readLightsoftKeyValueFile(vaultPath, func(n int, key, value string) error {
+		m := lightsoftVaultBindingPattern.FindStringSubmatch(value)
+		if m == nil {
+			return fmt.Errorf("%s:%d: assentd binding must be NAME or NAME.FIELD", vaultPath, n)
+		}
+		if seen[key] {
+			return fmt.Errorf("%s:%d: %s is also set in env", vaultPath, n, key)
+		}
+		seen[key] = true
+		env[key] = lightsoftVaultPlaceholder(m[2])
+		return nil
+	}); err != nil {
 		return nil, err
 	}
 	return env, nil
 }
 
-// readLightsoftProjectEnvFile parses KEY=VALUE lines into env. Blank lines and
-// # comments are skipped, a leading "export " is allowed, and one pair of
-// matching quotes around the value is removed. Nothing is expanded.
-func readLightsoftProjectEnvFile(path string, env map[string]string) error {
+// lightsoftVaultPlaceholder is what a vault-backed variable holds outside
+// `lightsoft-cred run`. Fields that assentd delivers as files get a path.
+func lightsoftVaultPlaceholder(field string) string {
+	switch strings.ToUpper(field) {
+	case "FILE", "NETRC", "IDENTITY":
+		return lightsoftAssentdPathPlaceholder
+	}
+	return lightsoftAssentdPlaceholder
+}
+
+// readLightsoftKeyValueFile parses KEY=VALUE lines. Blank lines and # comments
+// are skipped, a leading "export " is allowed, and one pair of matching quotes
+// around the value is removed. Nothing is expanded. A missing file is empty.
+func readLightsoftKeyValueFile(path string, add func(n int, key, value string) error) error {
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -136,7 +182,9 @@ func readLightsoftProjectEnvFile(path string, env map[string]string) error {
 		if len(value) >= 2 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0] {
 			value = value[1 : len(value)-1]
 		}
-		env[key] = value
+		if err := add(n, key, value); err != nil {
+			return err
+		}
 	}
 	if err := sc.Err(); err != nil {
 		return fmt.Errorf("%s: %w", path, err)

@@ -22,12 +22,20 @@ func useLightsoftCredentialsRoot(t *testing.T) string {
 
 func writeLightsoftProjectCredentials(t *testing.T, root, envFile string) string {
 	t.Helper()
+	return writeLightsoftProjectCredentialFiles(t, root, map[string]string{lightsoftProjectCredentialsEnvFile: envFile})
+}
+
+func writeLightsoftProjectCredentialFiles(t *testing.T, root string, files map[string]string) string {
+	t.Helper()
 	dir := filepath.Join(root, lightsoftTestProjectID)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if envFile != "" {
-		if err := os.WriteFile(filepath.Join(dir, lightsoftProjectCredentialsEnvFile), []byte(envFile), 0o600); err != nil {
+	for name, content := range files {
+		if content == "" {
+			continue
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -39,7 +47,7 @@ func TestApplyLightsoftProjectCredentialsOptIn(t *testing.T) {
 	agentEnv := map[string]string{"CLOUDSDK_CONFIG": "/from/custom_env"}
 
 	for _, projectID := range []string{"", lightsoftTestProjectID, "../escape"} {
-		applied, err := applyLightsoftProjectCredentials(agentEnv, projectID, nil)
+		applied, err := applyLightsoftProjectCredentials(agentEnv, projectID, "Acme", nil)
 		if err != nil || applied != nil {
 			t.Fatalf("project %q without a directory: got (%v, %v)", projectID, applied, err)
 		}
@@ -64,12 +72,13 @@ func TestApplyLightsoftProjectCredentialsLayersOverCustomEnv(t *testing.T) {
 		"MULTICA_TOKEN":        "task-token",
 	}
 
-	applied, err := applyLightsoftProjectCredentials(agentEnv, strings.ToUpper(lightsoftTestProjectID), nil)
+	applied, err := applyLightsoftProjectCredentials(agentEnv, strings.ToUpper(lightsoftTestProjectID), "Acme", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]string{
 		lightsoftProjectCredentialsDirEnv: dir,
+		lightsoftProjectTitleEnv:          "Acme",
 		"CLOUDSDK_CONFIG":                 filepath.Join(dir, "gcloud"),
 		"CLOUDFLARE_API_TOKEN":            "tok-123",
 		"CLOUDFLARE_ACCOUNT_ID":           "acc 1",
@@ -100,7 +109,59 @@ func TestApplyLightsoftProjectCredentialsRejectsBadEnvFile(t *testing.T) {
 			root := useLightsoftCredentialsRoot(t)
 			writeLightsoftProjectCredentials(t, root, "OK=1\n"+content+"\n")
 			agentEnv := map[string]string{}
-			_, err := applyLightsoftProjectCredentials(agentEnv, lightsoftTestProjectID, nil)
+			_, err := applyLightsoftProjectCredentials(agentEnv, lightsoftTestProjectID, "Acme", nil)
+			if err == nil || !strings.Contains(err.Error(), ":2:") {
+				t.Fatalf("err = %v, want a line-2 error", err)
+			}
+			if len(agentEnv) != 0 {
+				t.Fatalf("agentEnv changed on error: %v", agentEnv)
+			}
+		})
+	}
+}
+
+func TestApplyLightsoftProjectCredentialsMapsAssentdSecrets(t *testing.T) {
+	root := useLightsoftCredentialsRoot(t)
+	writeLightsoftProjectCredentialFiles(t, root, map[string]string{
+		lightsoftProjectCredentialsEnvFile: "CLOUDFLARE_ACCOUNT_ID=acc-1\n",
+		lightsoftProjectCredentialsAssentdFile: strings.Join([]string{
+			"# vault names only",
+			"CLOUDFLARE_API_TOKEN=ACME_CF_TOKEN",
+			"GOOGLE_APPLICATION_CREDENTIALS=ACME_GCP_SA.FILE",
+			"PGPASSWORD=ACME_DB.password",
+		}, "\n"),
+	})
+	agentEnv := map[string]string{"CLOUDFLARE_API_TOKEN": "agent-token"}
+	if _, err := applyLightsoftProjectCredentials(agentEnv, lightsoftTestProjectID, "Acme", nil); err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range map[string]string{
+		"CLOUDFLARE_ACCOUNT_ID":          "acc-1",
+		"CLOUDFLARE_API_TOKEN":           lightsoftAssentdPlaceholder,
+		"GOOGLE_APPLICATION_CREDENTIALS": lightsoftAssentdPathPlaceholder,
+		"PGPASSWORD":                     lightsoftAssentdPlaceholder,
+	} {
+		if agentEnv[k] != v {
+			t.Errorf("%s = %q, want %q", k, agentEnv[k], v)
+		}
+	}
+}
+
+func TestApplyLightsoftProjectCredentialsRejectsBadAssentdFile(t *testing.T) {
+	for name, content := range map[string]string{
+		"value with spaces": "CLOUDFLARE_API_TOKEN=not a name",
+		"secret value":      "CLOUDFLARE_API_TOKEN=abc-123",
+		"also in env":       "SHARED=ACME_SHARED",
+		"blocked key":       "PATH=ACME_PATH",
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := useLightsoftCredentialsRoot(t)
+			writeLightsoftProjectCredentialFiles(t, root, map[string]string{
+				lightsoftProjectCredentialsEnvFile:     "SHARED=1\n",
+				lightsoftProjectCredentialsAssentdFile: "OK=ACME_OK\n" + content + "\n",
+			})
+			agentEnv := map[string]string{}
+			_, err := applyLightsoftProjectCredentials(agentEnv, lightsoftTestProjectID, "Acme", nil)
 			if err == nil || !strings.Contains(err.Error(), ":2:") {
 				t.Fatalf("err = %v, want a line-2 error", err)
 			}

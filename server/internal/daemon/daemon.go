@@ -9294,7 +9294,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		agentCustomEnv = task.Agent.CustomEnv
 	}
 	layerCustomEnvAndHermesHome(agentEnv, agentCustomEnv, env.HermesHome, d.logger)
-	projectCredentialEnv, err := applyLightsoftProjectCredentials(agentEnv, task.ProjectID, taskLog)
+	projectCredentialEnv, err := applyLightsoftProjectCredentials(agentEnv, task.ProjectID, task.ProjectTitle, taskLog)
 	if err != nil {
 		return TaskResult{}, err
 	}

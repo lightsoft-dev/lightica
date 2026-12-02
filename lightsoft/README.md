@@ -75,6 +75,37 @@ make web-dev    # http://localhost:13100, API는 운영 127.0.0.1:8080
 - 코드는 `packages/core/shortcuts/definitions.ts`의 `eventKey` 한 곳입니다. 글자를 직접 비교하던 곳(첨부 미리보기 `G`/`I`, 산출물 개요 `G`, 피커의 `Ctrl+N/J/P/K`)은 `shortcutFromEvent(e)?.key`로 바꿨습니다. 릴리스 merge에서 충돌이 나면 이 파일들부터 확인하세요.
 - 데스크톱 앱 고정 단축키(`⌘W` 탭 닫기, `⌘R` 새로고침 차단, `⇧⌘N` 새 창)도 같은 규칙입니다(`apps/desktop/src/main/keyboard-shortcuts.ts`의 `letterKey`). 고치기 전에는 한글 상태의 `⌘W`가 기본 메뉴의 창 닫기로 넘어갔습니다. 숫자·기호 고정 단축키(`⌘1`~`⌘9`, 줌, `⌘,`)는 한글 배열도 같은 글자를 내므로 그대로입니다.
 
+### 프로젝트별 CLI 자격증명 (LIGH-588)
+
+프로젝트마다 gcloud·wrangler 같은 CLI를 그 프로젝트 계정으로 쓰게 합니다. 이 기능이 없으면 Mac Studio에서는 누가 쓰든 Mac 계정(zimin)의 로그인이 쓰입니다.
+
+- **켜기**: 프로젝트에 폴더 `~/.multica/project-credentials/<프로젝트 ID>/`를 만들면 켜집니다. 폴더가 없는 프로젝트는 지금처럼 Mac 계정의 로그인을 씁니다.
+- **적용 대상**: 그 프로젝트에서 연 **프로젝트 터미널**과, 그 프로젝트 이슈를 처리하는 **에이전트 태스크**입니다. 에이전트 쪽은 폴더가 있는 맥의 데몬에서만 적용되고, 이 브랜치로 빌드한 Lightica 데몬이 필요합니다.
+- **넣는 값**
+  - `CLOUDSDK_CONFIG=<폴더>/gcloud`: gcloud와 Application Default Credentials가 이 폴더만 씁니다. 로그인하지 않았으면 "No credentialed accounts"가 나오고, Mac 계정으로 넘어가지 않습니다.
+  - `<폴더>/env`의 `KEY=VALUE` 줄: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `VERCEL_TOKEN`, `SUPABASE_ACCESS_TOKEN`, `GH_TOKEN` 등을 넣습니다. `#` 주석, `export `, 따옴표를 쓸 수 있습니다. `$VAR`는 풀지 않습니다. `HOME`·`PATH`·`MULTICA_*` 같은 변수는 넣을 수 없습니다.
+  - `LIGHTSOFT_PROJECT_CREDENTIALS_DIR=<폴더>`
+- **wrangler는 토큰으로 씁니다.** Mac Studio에는 `~/.wrangler`가 있어서 wrangler의 OAuth 로그인 위치를 프로젝트별로 옮길 수 없습니다. `wrangler login` 콜백도 `localhost:8976`이라 원격 브라우저에서는 끝나지 않습니다. `env`에 `CLOUDFLARE_API_TOKEN`이 없으면 wrangler는 Mac 계정의 OAuth 로그인으로 돌아갑니다. gcloud 말고 `env`에 넣지 않은 CLI도 모두 Mac 계정 로그인을 씁니다.
+- **잘못된 `env` 파일**: 터미널은 열리지만 `env`는 적용하지 않고(gcloud 폴더만 적용) 화면 위에 오류 줄을 보여 줍니다. 에이전트 태스크는 `파일:줄` 오류로 실패합니다. 다른 계정으로 배포되는 일을 막으려는 것입니다.
+
+설정 순서 (그 프로젝트의 터미널에서):
+
+```bash
+D=~/.multica/project-credentials/$LIGHTSOFT_PROJECT_ID
+mkdir -p "$D" && chmod 700 "$D"
+# 터미널을 다시 열면 시작할 때 "프로젝트 자격증명 사용 중: gcloud"가 보입니다
+gcloud auth login --no-launch-browser                         # → $D/gcloud
+gcloud config set project <GCP 프로젝트>
+gcloud auth application-default login --no-launch-browser     # 라이브러리용 ADC가 필요할 때만
+"${EDITOR:-vi}" "$D/env" && chmod 600 "$D/env"                # CLOUDFLARE_API_TOKEN=... 등. 셸 기록에 남지 않게 편집기로 씁니다
+```
+
+- 여러 프로젝트가 같은 계정을 쓰면 한 폴더를 만들고 나머지는 심볼릭 링크로 연결합니다.
+- 켠 것을 끄려면 폴더를 지우거나 이름을 바꿉니다. 다음 터미널과 다음 태스크부터 적용됩니다.
+- **한계**: 터미널과 에이전트는 모두 같은 Mac 계정(zimin)으로 돕니다. 그래서 이것은 격리가 아닙니다. 어느 계정을 쓸지 나누는 기능입니다. `unset CLOUDSDK_CONFIG`나 다른 프로젝트 폴더 읽기를 막지 못합니다. 값은 gcloud의 `credentials.db`처럼 파일에 평문으로 저장됩니다(LIGH-112와 같은 범위).
+- **코드**: 터미널은 `lightsoft/terminal/credentials.go`, 데몬은 `server/internal/daemon/lightsoft_project_credentials.go`입니다. 두 파일은 같은 형식을 읽으므로 함께 고칩니다. upstream 파일은 `server/internal/daemon/daemon.go`의 `runTask` 두 곳만 고쳤습니다(`applyLightsoftProjectCredentials` 호출, Codex 셸 허용 목록에 이름 추가). 릴리스 merge에서 충돌이 나면 여기부터 확인하세요.
+- **배포**: 터미널은 `bash lightsoft/terminal/install.sh`로 적용합니다(열린 터미널이 닫힘). 에이전트는 Lightica를 릴리스(`lightsoft/desktop/release.sh`)하고, Mac Studio 앱을 업데이트해 데몬을 재시작해야 적용됩니다.
+
 ## 포크 backend (운영)
 
 운영 backend 컨테이너(`multica-backend-1`)는 이 브랜치로 빌드한 이미지 `localhost/lightsoft/multica-backend`를 씁니다(LIGH-190). 운영 웹(:3443), DB, Tailscale 설정은 upstream 그대로입니다. 포크 backend는 upstream API에 팀 기능만 더한 것이라, 운영 웹과 모바일도 지금처럼 동작합니다.

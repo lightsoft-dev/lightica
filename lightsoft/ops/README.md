@@ -8,7 +8,8 @@
 | 2 | 운영 Multica (`~/.multica/server`) + `lightsoft/dev` | upstream 최신 **릴리스**가 현재 `MULTICA_IMAGE_TAG`보다 새것이고 ghcr 이미지(포크 backend면 web만)가 올라와 있으면 그 릴리스로 올립니다. 순서는 아래와 같습니다. |
 | 3 | 팀 클라이언트 | `lightsoft/dev` HEAD가 마지막 빌드와 다르거나 컨테이너가 멈춰 있으면 `docker compose -f lightsoft/docker-compose.team-web.yml up -d --build`를 실행합니다. |
 | 4 | Lightica (데스크톱) | 피드에 게시된 빌드 이후 `lightsoft/dev`(push된 커밋)에서 앱에 들어가는 경로(`apps/desktop`, `packages`, `server`, 의존성 파일)가 바뀌었으면 `lightsoft/desktop/release.sh`로 빌드·공증·게시합니다. 15~30분 걸립니다. 설치된 앱은 1시간 안에 업데이트 알림을 띄웁니다. 실패하면 피드는 그대로입니다. 끄기: `config.env`에 `DESKTOP_RELEASE=0`. 자세한 내용은 `lightsoft/desktop/README.md` "자동 게시"에 있습니다. |
-| 5 | 리포트 | 변경이 있으면 리포트 이슈(LIGH-101)에 코멘트를 남깁니다. 실패하면 전담 에이전트에게 새 이슈를 할당합니다. 서버가 죽어 있으면 macOS 알림을 띄웁니다. |
+| 5 | CLI | CLI는 Lightica에 번들돼 배포되므로, 4단계 게시가 곧 CLI 배포입니다. 이 단계는 새 CLI가 실제 데몬까지 갔는지 확인합니다. 아래 [CLI](#cli)에 기준이 있습니다. |
+| 6 | 리포트 | 변경이 있으면 리포트 이슈(LIGH-101)에 코멘트를 남깁니다. 실패하면 전담 에이전트에게 새 이슈를 할당합니다. 서버가 죽어 있으면 macOS 알림을 띄웁니다. 5단계의 안내(ℹ️)는 리포트를 남길 때 함께 적습니다. |
 
 2단계는 운영 backend가 무엇이냐에 따라 다릅니다. `~/.multica/server/.env`의 `MULTICA_BACKEND_IMAGE`가 `localhost/lightsoft/multica-backend`면 포크 backend, 아니면 upstream backend입니다(`lightsoft/README.md` "포크 backend"). 운영 웹(:3443)은 어느 쪽이든 upstream 이미지입니다.
 
@@ -37,6 +38,11 @@
 2. 검증합니다. `pnpm typecheck`·`pnpm lint`·`pnpm test`, `go build ./...`·`go vet ./...`, 격리 Postgres(127.0.0.1:5434, 일회용 컨테이너)에 마이그레이션을 올린 뒤 handler·service Go 테스트. 새 릴리스의 `Dockerfile`·`docker-compose.selfhost.yml`·`.env.example`·마이그레이션이 운영 `.env`와 맞는지도 봅니다.
 3. 심각한 문제가 없으면 바로 **"Create a merge commit"**으로 머지합니다. squash·rebase로 머지하면 릴리스 태그가 조상으로 남지 않아 다음 날 같은 충돌이 납니다.
 4. 다음 05:00을 기다리지 않고 `bash ~/.multica/ops/daily-update.sh`를 직접 실행합니다. merge를 건너뛰고 포크 backend 빌드 → DB 백업 → 운영 전환 → 팀 클라이언트·Lightica 재빌드까지 진행합니다(30분 안팎). 결과는 그날 로그와 LIGH-101 코멘트에 남습니다.
+5. **CLI 업데이트·배포까지 확인합니다.** 운영만 올라가고 데몬이 옛 CLI로 남으면 업데이트가 끝난 것이 아닙니다. 로그의 `CLI:`·`NOTICE:` 줄을 보고 아래를 확인한 뒤 이슈에 보고합니다.
+   - Lightica 게시: 피드 최신 버전(`releases.json`)이 이번 빌드이고, 번들 CLI `multica --version`이 같은 버전입니다(`release.sh`의 verify 단계).
+   - Mac Studio Lightica와 그 데몬: 앱과 `daemon status`의 `cli_version`이 게시 버전입니다. 아니면 사용자에게 Mac Studio Lightica의 **지금 업데이트**를 요청합니다(데몬 교체라 에이전트가 하지 않습니다).
+   - `/usr/local/bin/multica`: 게시 버전입니다. [CLI](#cli)의 링크가 돼 있으면 스크립트가 바꿉니다. 아니면 그 절의 명령을 사용자에게 안내합니다.
+   - 팀 데몬: `운영 vX.Y.Z보다 낮은 CLI로 도는 데몬` 안내가 있으면 보고에 기기 목록을 적습니다.
 
 심각한 문제는 다음과 같습니다. 이때는 PR만 열고 이슈에 보고한 뒤 사용자 확인을 기다립니다.
 
@@ -45,12 +51,36 @@
 - 포크 기능을 upstream 방식으로 바꿔야 해결되는 충돌
 - 검증 실패
 
+## CLI
+
+팀이 쓰는 `multica` CLI는 Lightica 앱에 번들돼 있습니다. 4단계에서 Lightica를 게시하면 CLI도 같은 버전(`X.Y.Z-YYYYMMDD`, 운영 backend와 같은 커밋)으로 배포됩니다. 데몬은 자기가 실행된 바이너리가 바뀌어야 새 CLI로 돕니다. 그래서 5단계는 게시된 CLI가 실제로 어디까지 갔는지 봅니다.
+
+| 대상 | 확인 | 뒤처졌을 때 |
+|---|---|---|
+| Mac Studio Lightica(`LIGHTICA_APP`)와 그 데몬(`lightica-*` 프로필) | 앱 버전, `daemon status`의 `cli_version`이 피드 최신 버전과 같은지 | Mac Studio의 Lightica에서 **지금 업데이트**를 누릅니다. 앱이 데몬을 멈추고 설치한 뒤 다시 열리면서 데몬을 새 CLI로 띄웁니다(데몬 자동 시작이 켜져 있을 때, 기본값). 진행 중 태스크가 있으면 끊을지 묻습니다. 앱만 새 버전이고 데몬이 옛 버전이면, 앱이 진행 중 태스크가 모두 끝난 뒤 데몬을 새 CLI로 다시 띄웁니다. 계속 그대로면 설정 → 데몬에서 다시 시작합니다. |
+| `/usr/local/bin/multica`(`STANDALONE_CLI`) | `--version`이 피드 최신 버전과 같은지 | `~/.multica/bin/multica`(`CLI_HOME`)로 가는 링크면 스크립트가 게시된 빌드의 번들 CLI로 바꿉니다. 이 CLI로 뜬 데몬은 쉬는 동안 10분 안에 새 바이너리로 다시 뜹니다(auto-reload). 링크가 아니면 운영 릴리스보다 낮을 때만 보고합니다. |
+| 워크스페이스의 온라인 데몬 전체 | `multica runtime list`의 `cli_version` | 운영 릴리스(`X.Y.Z`)보다 낮은 기기를 리포트에 안내(ℹ️)로 적습니다. 실패로 보지는 않습니다. |
+
+Mac Studio 항목이 게시 뒤 `CLI_GRACE_HOURS`(기본 12시간)가 지나도 그대로면 실패로 보고합니다. 그 전에는 안내만 합니다. 다음 날 05:00 실행이 이 기준으로 다시 확인합니다. Mac Studio Lightica 데몬이 멈춰 있으면 바로 실패입니다.
+
+번들 CLI는 upstream 같은 릴리스와 코드가 같고 버전 문자열만 다릅니다(`lightsoft/desktop/README.md`). `/usr/local/bin/multica`는 root 소유라 스크립트가 직접 바꾸지 못합니다. 한 번만 아래처럼 링크로 바꿔 두면 이후 매일 갱신됩니다.
+
+```bash
+mkdir -p ~/.multica/bin
+cp /Applications/Lightica.app/Contents/Resources/app.asar.unpacked/resources/bin/multica ~/.multica/bin/multica
+sudo ln -sf ~/.multica/bin/multica /usr/local/bin/multica
+multica --version   # Lightica 번들 CLI와 같은 버전
+```
+
+`ln -sf`는 파일을 새로 만드므로 그 CLI로 돌던 데몬은 끊기지 않고, 쉬는 때 새 CLI로 다시 뜹니다. 되돌리려면 upstream 설치 스크립트로 다시 설치합니다.
+
 ## 파일 위치 (Mac Studio)
 
 | 경로 | 내용 |
 |---|---|
 | `~/.multica/ops/daily-update.sh` | 실행본 (이 파일의 사본) |
-| `~/.multica/ops/config.env` | `REPORT_ISSUE`, `FAILURE_PROJECT`, `FAILURE_ASSIGNEE_ID` 등 |
+| `~/.multica/ops/config.env` | `REPORT_ISSUE`, `FAILURE_PROJECT`, `FAILURE_ASSIGNEE_ID`, CLI 단계의 `LIGHTICA_APP`·`LIGHTICA_PROFILE`·`STANDALONE_CLI`·`CLI_HOME`·`CLI_GRACE_HOURS` 등 |
+| `~/.multica/bin/multica` | `/usr/local/bin/multica` 링크가 가리키는 CLI. 5단계가 게시 버전으로 바꿉니다. |
 | `~/.multica/ops/multica-custom/` | 이 작업 전용 clone. 사람이 작업하는 폴더와 분리돼 있습니다. |
 | `~/.multica/ops/logs/daily-update-YYYYMMDD.log` | 실행 로그 |
 | `~/.multica/ops/state/team-web.built` | 마지막으로 빌드한 `lightsoft/dev` 커밋 |

@@ -18,7 +18,13 @@
 #                   (lightsoft/desktop/release.sh) when `lightsoft/dev` changed what
 #                   goes into it since the published build (LIGH-257). Installed
 #                   apps find it within the hour and tell their users.
-#   5. Report       comment on the tracking issue when something changed; open an
+#   5. CLI          the CLI ships inside Lightica, so step 4 is also the CLI
+#                   release. Check that it reached the daemons: install it as the
+#                   standalone `multica` when that is a link into $CLI_HOME, and
+#                   fail when the Mac Studio's Lightica, its daemon or the
+#                   standalone CLI still lag CLI_GRACE_HOURS after the release.
+#                   Online daemons below the production release are listed.
+#   6. Report       comment on the tracking issue when something changed; open an
 #                   issue for the project agent when something failed.
 #
 # The backend is the fork build when ~/.multica/server/.env sets
@@ -60,6 +66,11 @@ LIGHTICA_FEED_DIR="${LIGHTICA_FEED_DIR:-$HOME/.multica/lightica/feed}"
 # What goes into Lightica: the app, the shared packages, the bundled CLI
 # (server/), and the dependency set. Web-only and ops changes do not ship it.
 DESKTOP_PATHS=(apps/desktop packages server package.json pnpm-lock.yaml pnpm-workspace.yaml)
+LIGHTICA_APP="${LIGHTICA_APP:-/Applications/Lightica.app}"   # the Mac Studio's own install
+LIGHTICA_PROFILE="${LIGHTICA_PROFILE:-}"   # its daemon profile; empty: the one ~/.multica/profiles/lightica-*
+STANDALONE_CLI="${STANDALONE_CLI:-/usr/local/bin/multica}"
+CLI_HOME="${CLI_HOME:-$HOME/.multica/bin}"   # updated when $STANDALONE_CLI links to $CLI_HOME/multica
+CLI_GRACE_HOURS="${CLI_GRACE_HOURS:-12}"     # how long after a release a lagging Mac Studio CLI is only a notice
 
 LOG_DIR="$OPS_HOME/logs"
 STATE_DIR="$OPS_HOME/state"
@@ -73,9 +84,11 @@ cd "$OPS_HOME" || exit 1
 
 CHANGES=()
 FAILURES=()
+NOTICES=()
 log()     { printf '%s %s\n' "$(date '+%F %T')" "$*" >&2; }  # stderr: keeps $(...) captures clean
 changed() { log "CHANGED: $*"; CHANGES+=("$*"); }
 failed()  { log "FAILED: $*"; FAILURES+=("$*"); }
+notice()  { log "NOTICE: $*"; NOTICES+=("$*"); }  # shown in the report; does not post one by itself
 
 if ! mkdir "$STATE_DIR/lock" 2>/dev/null; then
   log "another run holds $STATE_DIR/lock — exiting"
@@ -432,6 +445,106 @@ update_desktop() {
   cd "$OPS_HOME"
 }
 
+# -------------------------------------------------------------------- CLI ----
+# A daemon only runs a new CLI once the binary it was started from changes:
+# Lightica swaps its bundled CLI when the update is installed ("지금 업데이트"),
+# and a standalone daemon re-execs into a replaced binary within 10 minutes of
+# going idle (auto-reload).
+bundled_cli() { printf '%s/Contents/Resources/app.asar.unpacked/resources/bin/multica' "$1"; }
+cli_version() { "$1" --version 2>/dev/null | awk 'NR==1 && $1=="multica" {print $2}'; }
+hours_since() {  # $1 = ISO-8601 UTC time
+  python3 -c 'import sys,datetime as d
+t=d.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00"))
+print(int((d.datetime.now(d.timezone.utc)-t).total_seconds()//3600))' "$1" 2>/dev/null || echo 0
+}
+
+CLI_RELEASE_AGE=0
+cli_lag() {  # lagging right after a release is expected; past the grace period it is a failure
+  if [ "$CLI_RELEASE_AGE" -ge "$CLI_GRACE_HOURS" ]; then failed "$*"
+  else notice "$* (게시 ${CLI_RELEASE_AGE}시간 전 — ${CLI_GRACE_HOURS}시간이 지나도 그대로면 실패로 보고)"; fi
+}
+
+install_cli() {  # $1 = version to install into $CLI_HOME/multica, $2 = version there now
+  local src="" app
+  for app in "$REPO_DIR/apps/desktop/dist/mac-arm64/Lightica.app" "$LIGHTICA_APP"; do
+    if [ "$(cli_version "$(bundled_cli "$app")")" = "$1" ]; then src="$(bundled_cli "$app")"; break; fi
+  done
+  if [ -z "$src" ]; then
+    cli_lag "\`$STANDALONE_CLI\`(\`${2:-?}\`)를 \`$1\`로 바꿀 바이너리가 없음 — 빌드된 앱(\`apps/desktop/dist\`)도 설치된 Lightica도 \`$1\`이 아님"
+    return
+  fi
+  if [ "$DRY_RUN" = 1 ]; then log "dry-run: would install CLI $1 from $src into $CLI_HOME/multica (now ${2:-none})"; return; fi
+  mkdir -p "$CLI_HOME"
+  if cp "$src" "$CLI_HOME/.multica.new" && chmod 755 "$CLI_HOME/.multica.new" \
+    && [ "$(cli_version "$CLI_HOME/.multica.new")" = "$1" ] \
+    && mv -f "$CLI_HOME/.multica.new" "$CLI_HOME/multica"; then
+    changed "Mac Studio CLI \`$STANDALONE_CLI\` \`${2:-?}\` → \`$1\` — 이 CLI로 뜬 데몬은 진행 중 태스크가 끝나면 10분 안에 새 CLI로 다시 뜸"
+  else
+    rm -f "$CLI_HOME/.multica.new"
+    failed "Mac Studio CLI \`$1\`를 \`$CLI_HOME/multica\`에 설치하지 못함"
+  fi
+}
+
+check_cli() {
+  local want prod app_ver profile d_ver="-" d_tasks=0 sa_ver behind
+  want="$(feed_latest version)"
+  [ -n "$want" ] || { log "CLI: no Lightica release in the feed — skipped"; return; }
+  prod="$(env_get MULTICA_IMAGE_TAG)"; prod="${prod#v}"
+  CLI_RELEASE_AGE="$(hours_since "$(feed_latest publishedAt)")"
+
+  # The Mac Studio's Lightica and the daemon it runs: the CLI this workspace's agents use.
+  if [ -d "$LIGHTICA_APP" ]; then
+    app_ver="$(defaults read "$LIGHTICA_APP/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null)"
+    profile="${LIGHTICA_PROFILE:-$(ls "$HOME/.multica/profiles" 2>/dev/null | grep '^lightica-' | head -1)}"
+    if [ -n "$profile" ]; then
+      read -r d_ver d_tasks < <("$(bundled_cli "$LIGHTICA_APP")" daemon status --profile "$profile" --output json 2>/dev/null \
+        | python3 -c 'import json,sys
+d=json.load(sys.stdin); up=d.get("status")=="running"
+print((d.get("cli_version") or "?") if up else "-", d.get("active_task_count",0) if up else 0)' 2>/dev/null || echo "- 0")
+    fi
+    if [ "$app_ver" != "$want" ]; then
+      cli_lag "Mac Studio Lightica가 \`${app_ver:-?}\` — 게시된 \`$want\`(번들 CLI 포함)을 아직 설치하지 않음: Mac Studio의 Lightica에서 **지금 업데이트**"
+    elif [ -z "$profile" ]; then
+      log "CLI: Mac Studio Lightica on \`$app_ver\`; no lightica-* daemon profile to check"
+    elif [ "$d_ver" = "-" ]; then
+      failed "Mac Studio Lightica 데몬(\`$profile\`)이 실행 중이 아님 — Lightica 설정 → 데몬에서 시작"
+    elif [ "$d_ver" != "$app_ver" ]; then
+      cli_lag "Mac Studio 데몬이 아직 CLI \`$d_ver\`(앱은 \`$app_ver\`, 진행 중 태스크 ${d_tasks}개) — 태스크가 모두 끝나면 앱이 새 CLI로 다시 띄움. 계속 그대로면 Lightica 설정 → 데몬에서 다시 시작"
+    else
+      log "CLI: Mac Studio Lightica and its daemon on \`$app_ver\`"
+    fi
+  fi
+
+  # The standalone CLI: the terminal's `multica` and any daemon started from it.
+  if [ -e "$STANDALONE_CLI" ] || [ -L "$STANDALONE_CLI" ]; then
+    sa_ver="$(cli_version "$STANDALONE_CLI")"
+    if [ "$sa_ver" = "$want" ]; then
+      log "CLI: $STANDALONE_CLI on \`$sa_ver\`"
+    elif [ "$(readlink "$STANDALONE_CLI")" = "$CLI_HOME/multica" ]; then
+      install_cli "$want" "$sa_ver"
+    elif [ -z "$sa_ver" ] || newer_than "$prod" "${sa_ver%%-*}"; then
+      cli_lag "\`$STANDALONE_CLI\`가 \`${sa_ver:-?}\`로 운영 v$prod보다 낮음 — \`$CLI_HOME/multica\` 링크로 한 번 바꾸면 이후 자동 갱신(lightsoft/ops/README.md \"CLI\")"
+    else
+      log "CLI: $STANDALONE_CLI on \`$sa_ver\` (production v$prod; not a link to $CLI_HOME/multica, left alone)"
+    fi
+  fi
+
+  # Every online daemon below the production release, teammates' included.
+  behind="$(multica runtime list --output json 2>/dev/null | python3 -c 'import json,sys
+def base(v):
+    try: return tuple(int(x) for x in v.split("-")[0].lstrip("v").split("."))
+    except ValueError: return None
+prod=base(sys.argv[1]); d=json.load(sys.stdin); rows={}
+for r in (d if isinstance(d,list) else d.get("runtimes",[])):
+    v=(r.get("metadata") or {}).get("cli_version") or ""; b=base(v)
+    if r.get("status")!="online" or not b or not prod or b>=prod: continue
+    dev=(r.get("device_info") or "").split(" · ")[0] or str(r.get("daemon_id",""))[:8]
+    rows[r.get("daemon_id")]=dev+" `"+v+"`"
+print(", ".join(sorted(set(rows.values()))))' "$prod" 2>/dev/null)"
+  if [ -n "$behind" ]; then notice "운영 v$prod보다 낮은 CLI로 도는 데몬: $behind — 해당 기기에서 CLI 갱신(Lightica는 **지금 업데이트**)"
+  else log "CLI: every online daemon is on v$prod or newer"; fi
+}
+
 # ---------------------------------------------------------------- report ----
 backend_desc() {
   if fork_backend; then
@@ -449,6 +562,7 @@ report() {
     echo
     for c in ${CHANGES[@]+"${CHANGES[@]}"}; do echo "- ✅ $c"; done
     for f in ${FAILURES[@]+"${FAILURES[@]}"}; do echo "- ❌ $f"; done
+    for n in ${NOTICES[@]+"${NOTICES[@]}"}; do echo "- ℹ️ $n"; done
     echo
     echo "현재 운영: \`$prod\` ($(backend_desc)) · 로그: \`$LOG\`"
   } > "$body"
@@ -468,6 +582,7 @@ if prepare_repo; then
   update_production
   update_team_client
   update_desktop
+  check_cli
 else
   failed "ops checkout ($REPO_DIR) fetch/clone failed"
 fi

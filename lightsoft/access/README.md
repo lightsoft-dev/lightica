@@ -62,7 +62,9 @@ tailnet 밖 사용자가 처음 보는 화면은 Cloudflare가 띄우는 Access 
 
 - **Access를 통과한 뒤 "Cloudflare Tunnel error"(1033)**: DNS 레코드가 다른 터널을 가리키는 경우입니다. `~/.cloudflared/config.yml`에 기본 터널(buildover/staged)이 지정돼 있으면, `--config` 없이 실행한 `cloudflared tunnel route dns`는 인자로 준 터널이 아니라 그 기본 터널로 레코드를 만듭니다. `install.sh`는 이제 Lightica 설정 파일과 터널 UUID로 연결합니다. 이미 잘못된 레코드가 있으면 `LIGHTICA_OVERWRITE_DNS=1`을 붙여 다시 실행합니다. 대시보드 DNS에서 `lightica` CNAME의 대상이 `<lightica 터널 UUID>.cfargotunnel.com`인지 확인할 수 있습니다.
 - **설치 스크립트의 외부 확인으로는 이 경우를 못 잡습니다.** 로그인하지 않은 요청에는 Access가 먼저 응답하므로, 레코드가 엉뚱한 곳을 가리켜도 302가 옵니다. 터널까지 가는 경로 전체를 보려면 임시 서비스 토큰을 만들고, Lightica 앱에 그 토큰만 허용하는 Service Auth(`non_identity`) 정책을 붙인 뒤 `CF-Access-Client-Id`/`CF-Access-Client-Secret` 헤더로 `/health`와 `/login`을 요청합니다. 반영까지 1분쯤 걸립니다. 끝나면 정책과 토큰을 지웁니다. 이때 `POST /api/lightsoft/auth/cloudflare-access`는 403(`cf_access_invalid_assertion`)이 정상입니다. 서비스 토큰에는 이메일이 없어서, backend 로그에는 "has no email"로 남습니다.
-- 터널 처리량: `curl -s 127.0.0.1:20242/metrics | grep cloudflared_tunnel_total_requests`. 사용자가 접속했는데 0이면 요청이 터널까지 오지 않은 것입니다.
+- **대시보드 없이 DNS 확인**: `cloudflared tunnel --config ~/.cloudflared/lightica.yml route dns <lightica 터널 UUID> lightica.lightsoft.dev`. "already configured to route to your tunnel"이 나오면 정상이고 아무것도 바꾸지 않습니다. 다른 터널을 가리키면 "already exists" 오류로 끝나고, 이때도 `--overwrite-dns` 없이는 레코드를 바꾸지 않습니다. 레코드가 아예 없을 때만 새로 만듭니다.
+- **외부에서 특정 경로만 404이고 tailnet :3444에서는 될 때**: 설치된 `~/.cloudflared/lightica.yml`이 템플릿보다 오래된 경우입니다. 이 파일은 `install.sh`를 실행할 때만 템플릿에서 다시 만들어지므로, 템플릿에 경로를 추가하고 재실행하지 않으면 그 경로는 마지막 규칙(팀 웹)으로 가서 404가 납니다(LIGH-587에서 `/lightsoft-usage`가 이렇게 빠져 있었습니다). `cloudflared tunnel --config ~/.cloudflared/lightica.yml ingress rule https://lightica.lightsoft.dev/<경로>`로 어느 service로 가는지 보고, 템플릿을 고친 뒤에는 `install.sh`를 다시 실행합니다. 터널이 재시작되므로 외부 주소만 몇 초 끊깁니다.
+- 터널 처리량: `curl -s 127.0.0.1:20242/metrics | grep cloudflared_tunnel_total_requests`. 포트는 비어 있는 20241~20245 중 하나라서, 다르면 `lsof -nP -a -p <터널 PID> -iTCP -sTCP:LISTEN`으로 찾습니다. 사용자가 접속했는데 0이면 요청이 터널까지 오지 않은 것입니다. 값은 터널을 재시작하면 0부터 다시 셉니다.
 
 ## 끄기
 

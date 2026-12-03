@@ -29,6 +29,22 @@
 
 주의: upstream의 `.github/workflows/release.yml`은 `v*.*.*` 태그 push로 실행되고, 일부 job(Docker 이미지 빌드·ghcr push)은 저장소 소유자를 가리지 않습니다. 지금 포크는 GitHub Actions가 한 번도 실행되지 않은 상태(포크 워크플로 미활성)라 태그를 push해도 아무것도 돌지 않습니다. 포크에서 Actions를 켜게 되면 먼저 `gh workflow disable release.yml --repo lightsoft-dev/multica`로 Release 워크플로를 꺼 두세요.
 
+## 릴리스 merge 충돌
+
+05:00 작업이 "`lightsoft/dev` 에 vX.Y.Z merge 중 충돌"로 실패하면, 전담 에이전트는 사용자 확인을 기다리지 않고 아래 순서로 진행합니다(LIGH-624에서 정함).
+
+1. 레포 체크아웃에서 `git merge --no-ff vX.Y.Z`로 충돌을 해결하고 PR을 엽니다(base `lightsoft/dev`, 제목 `chore(lightsoft): sync with upstream vX.Y.Z (LIGH-…)`). 포크 동작(Lightica 이름, `lightica://` 스킴, 포크 전용 화면)은 지키고 나머지는 upstream 변경을 받습니다.
+2. 검증합니다. `pnpm typecheck`·`pnpm lint`·`pnpm test`, `go build ./...`·`go vet ./...`, 격리 Postgres(127.0.0.1:5434, 일회용 컨테이너)에 마이그레이션을 올린 뒤 handler·service Go 테스트. 새 릴리스의 `Dockerfile`·`docker-compose.selfhost.yml`·`.env.example`·마이그레이션이 운영 `.env`와 맞는지도 봅니다.
+3. 심각한 문제가 없으면 바로 **"Create a merge commit"**으로 머지합니다. squash·rebase로 머지하면 릴리스 태그가 조상으로 남지 않아 다음 날 같은 충돌이 납니다.
+4. 다음 05:00을 기다리지 않고 `bash ~/.multica/ops/daily-update.sh`를 직접 실행합니다. merge를 건너뛰고 포크 backend 빌드 → DB 백업 → 운영 전환 → 팀 클라이언트·Lightica 재빌드까지 진행합니다(30분 안팎). 결과는 그날 로그와 LIGH-101 코멘트에 남습니다.
+
+심각한 문제는 다음과 같습니다. 이때는 PR만 열고 이슈에 보고한 뒤 사용자 확인을 기다립니다.
+
+- 운영에 새로 필요한 설정이 있음: 필수 env 추가, 운영 compose 파일(`~/.multica/server/docker-compose.selfhost.yml`) 수정 필요
+- 데이터를 지우거나 되돌리기 어려운 마이그레이션
+- 포크 기능을 upstream 방식으로 바꿔야 해결되는 충돌
+- 검증 실패
+
 ## 파일 위치 (Mac Studio)
 
 | 경로 | 내용 |

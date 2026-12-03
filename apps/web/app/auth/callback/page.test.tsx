@@ -519,7 +519,7 @@ describe("CallbackPage", () => {
     }
   });
 
-  it("includes desktopNonce in multica:// deep link for Desktop Google OAuth", async () => {
+  it("includes desktopNonce in lightica:// deep link for Desktop Google OAuth", async () => {
     const { api: mockedApi } = await import("@multica/core/api");
     const mockGoogleLogin = mockedApi.googleLogin as ReturnType<typeof vi.fn>;
     const hrefSetter = vi.fn();
@@ -549,7 +549,7 @@ describe("CallbackPage", () => {
 
       await waitFor(() => {
         expect(hrefSetter).toHaveBeenCalledWith(
-          "multica://auth/callback?token=desktop-jwt&nonce=desktop-nonce-999",
+          "lightica://auth/callback?token=desktop-jwt&nonce=desktop-nonce-999",
         );
       });
     } finally {

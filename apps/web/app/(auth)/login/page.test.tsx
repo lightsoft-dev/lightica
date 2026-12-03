@@ -171,7 +171,7 @@ describe("LoginPage", () => {
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
   });
 
-  it("forwards desktop_nonce in the multica:// deep link when already signed in", async () => {
+  it("forwards desktop_nonce in the lightica:// deep link when already signed in", async () => {
     searchParamsState.params = new URLSearchParams({
       platform: "desktop",
       desktop_nonce: "nonce-xyz-123",
@@ -197,7 +197,7 @@ describe("LoginPage", () => {
       render(<LoginPage />, { wrapper: createWrapper() });
       await waitFor(() => {
         expect(hrefSetter).toHaveBeenCalledWith(
-          "multica://auth/callback?token=handoff-jwt&nonce=nonce-xyz-123",
+          "lightica://auth/callback?token=handoff-jwt&nonce=nonce-xyz-123",
         );
       });
     } finally {

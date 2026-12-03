@@ -43,7 +43,8 @@ GH_APP_ID=<App ID> GH_APP_KEY=~/Downloads/<앱>.<날짜>.private-key.pem bash li
 
 - 받은 `.pem`은 `~/.multica/gh-app/private-key.pem`으로 **옮깁니다**(원본 삭제).
 - 먼저 `lightsoft-gh-app check`로 키·설치·토큰 발급을 확인하고, 통과해야 git·gh 설정을 바꿉니다.
-- 바꾸는 것: `~/.gitconfig`에 `includeIf "gitdir:~/multica_workspaces_*/"` 한 줄, `~/.local/bin/gh` 래퍼. 데몬이나 운영 stack은 건드리지 않고 재시작도 필요 없습니다. 다음 git·gh 호출부터 적용됩니다.
+- 바꾸는 것: `~/.gitconfig`에 `includeIf "gitdir:~/multica_workspaces_*/"` 한 줄, `~/.local/bin/gh` 래퍼. 데몬이나 운영 stack은 건드리지 않고 재시작도 필요 없습니다. push·fetch·gh는 다음 호출부터 앱 계정입니다.
+- 커밋 작성자는 데몬이 `repo checkout` 때 worktree에 고정합니다(`multica-identity.config`, 전역 설정을 조건부 include까지 읽어 씀). 그래서 설치 전에 만든 작업 폴더는 다음 `repo checkout`까지 이전 작성자로 커밋합니다. 설치 뒤 새로 checkout한 폴더는 바로 bot입니다.
 - 다른 owner를 추가하려면 `GH_APP_OWNERS=lightsoft-dev,<owner>`로 다시 실행합니다. 그 owner에도 앱이 설치돼 있어야 합니다. 비공개 앱은 앱을 만든 계정에만 설치됩니다.
 - 상태 확인: `~/.multica/gh-app/bin/lightsoft-gh-app check`
 

@@ -54,6 +54,10 @@ ARG NEXT_PUBLIC_APP_VERSION=dev
 ENV NEXT_PUBLIC_APP_VERSION=$NEXT_PUBLIC_APP_VERSION
 ENV STANDALONE=true
 
+# Optional Node flags for the build only, e.g. a larger heap for the type check
+# on hosts where the default limit (a quarter of available memory) is too low.
+ARG NODE_OPTIONS
+
 # Build the web app (standalone output for minimal runtime)
 RUN pnpm --filter @multica/web build
 

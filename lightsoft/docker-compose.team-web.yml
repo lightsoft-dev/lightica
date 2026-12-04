@@ -15,6 +15,9 @@ services:
       dockerfile: Dockerfile.web
       args:
         NEXT_PUBLIC_APP_VERSION: ${TEAM_WEB_VERSION:-lightsoft-dev}
+        # The type check in `next build` needs more than the ~2 GB heap Node picks
+        # inside an 8 GB Docker VM.
+        NODE_OPTIONS: --max-old-space-size=4096
     image: multica-custom-web:lightsoft-dev
     ports:
       - "127.0.0.1:13000:3000"

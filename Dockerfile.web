@@ -54,6 +54,12 @@ ARG NEXT_PUBLIC_APP_VERSION=dev
 ENV NEXT_PUBLIC_APP_VERSION=$NEXT_PUBLIC_APP_VERSION
 ENV STANDALONE=true
 
+# Lightsoft: `next build` type-checks in a process whose V8 heap defaults to a
+# quarter of the machine's memory. Docker Desktop on the Mac Studio has 8 GB, so
+# that is ~2 GB, and the type check has needed more since v0.14.1 ("JavaScript
+# heap out of memory"). Builder stage only; the runtime image is unaffected.
+ENV NODE_OPTIONS=--max-old-space-size=4096
+
 # Build the web app (standalone output for minimal runtime)
 RUN pnpm --filter @multica/web build
 

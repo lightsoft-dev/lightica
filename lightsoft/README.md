@@ -47,6 +47,7 @@ TEAM_WEB_VERSION="lightsoft-dev-$(git rev-parse --short HEAD)" \
 ```
 
 - 멈추기: `docker compose -f lightsoft/docker-compose.team-web.yml down`
+- 빌드가 `JavaScript heap out of memory`로 죽으면: `Dockerfile.web`의 builder 단계가 `NODE_OPTIONS=--max-old-space-size=4096`으로 `next build` 힙을 4GB까지 씁니다(기본값은 Docker VM 메모리의 1/4). Docker Desktop 메모리를 8GB보다 줄이면 다시 부족해질 수 있습니다.
 - 로그 보기: `docker logs -f multica-team-web-web-1`
 - Tailscale 노출 해제: `tailscale serve --https=3444 off`
 

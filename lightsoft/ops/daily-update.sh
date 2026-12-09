@@ -19,9 +19,10 @@
 #                   goes into it since the published build (LIGH-257). Installed
 #                   apps find it within the hour and tell their users.
 #   5. CLI          the CLI ships inside Lightica, so step 4 is also the CLI
-#                   release. Check that it reached the daemons: install it as the
-#                   standalone `multica` when that is a link into $CLI_HOME, and
-#                   fail when the Mac Studio's Lightica, its daemon or the
+#                   release. Bring it to the daemons: install the published
+#                   Lightica on the Mac Studio (its daemon follows once idle) and
+#                   the standalone `multica` when that is a link into $CLI_HOME.
+#                   Fail when the Mac Studio's Lightica, its daemon or the
 #                   standalone CLI still lag CLI_GRACE_HOURS after the release.
 #                   Online daemons below the production release are listed.
 #   6. Report       comment on the tracking issue when something changed; open an
@@ -68,6 +69,8 @@ LIGHTICA_FEED_DIR="${LIGHTICA_FEED_DIR:-$HOME/.multica/lightica/feed}"
 DESKTOP_PATHS=(apps/desktop packages server package.json pnpm-lock.yaml pnpm-workspace.yaml)
 LIGHTICA_APP="${LIGHTICA_APP:-/Applications/Lightica.app}"   # the Mac Studio's own install
 LIGHTICA_PROFILE="${LIGHTICA_PROFILE:-}"   # its daemon profile; empty: the one ~/.multica/profiles/lightica-*
+LIGHTICA_SELF_UPDATE="${LIGHTICA_SELF_UPDATE:-1}"   # 0 leaves installing it to the app's own "지금 업데이트"
+LIGHTICA_PREFS="${LIGHTICA_PREFS:-$HOME/.lightica/desktop_prefs.json}"
 STANDALONE_CLI="${STANDALONE_CLI:-/usr/local/bin/multica}"
 CLI_HOME="${CLI_HOME:-$HOME/.multica/bin}"   # updated when $STANDALONE_CLI links to $CLI_HOME/multica
 CLI_GRACE_HOURS="${CLI_GRACE_HOURS:-12}"     # how long after a release a lagging Mac Studio CLI is only a notice
@@ -447,9 +450,9 @@ update_desktop() {
 
 # -------------------------------------------------------------------- CLI ----
 # A daemon only runs a new CLI once the binary it was started from changes:
-# Lightica swaps its bundled CLI when the update is installed ("지금 업데이트"),
-# and a standalone daemon re-execs into a replaced binary within 10 minutes of
-# going idle (auto-reload).
+# Lightica brings its bundled CLI with the app and restarts its daemon on it
+# once no task is running, and a standalone daemon re-execs into a replaced
+# binary within 10 minutes of going idle (auto-reload).
 bundled_cli() { printf '%s/Contents/Resources/app.asar.unpacked/resources/bin/multica' "$1"; }
 cli_version() { "$1" --version 2>/dev/null | awk 'NR==1 && $1=="multica" {print $2}'; }
 hours_since() {  # $1 = ISO-8601 UTC time
@@ -485,8 +488,87 @@ install_cli() {  # $1 = version to install into $CLI_HOME/multica, $2 = version 
   fi
 }
 
+lightica_daemon() {  # $1 = profile → "<cli version or -> <active tasks>"
+  "$(bundled_cli "$LIGHTICA_APP")" daemon status --profile "$1" --output json 2>/dev/null \
+    | python3 -c 'import json,sys
+d=json.load(sys.stdin); up=d.get("status")=="running"
+print((d.get("cli_version") or "?") if up else "-", d.get("active_task_count",0) if up else 0)' 2>/dev/null || echo "- 0"
+}
+app_version() { defaults read "$1/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null; }
+signing_team() { codesign -dv --verbose=2 "$1" 2>&1 | awk -F= '$1=="TeamIdentifier" {print $2}'; }
+lightica_pid() { pgrep -f "^$LIGHTICA_APP/Contents/MacOS/" | head -1; }
+wait_while() {  # $1 = seconds; the rest: a command that succeeds while there is something to wait for
+  local i n=$1; shift
+  for i in $(seq 1 "$n"); do "$@" >/dev/null 2>&1 || return 0; sleep 1; done
+  return 1
+}
+
+# Install the published Lightica over the Mac Studio's own, the way "지금
+# 업데이트" would: the app quits, the bundle is replaced, the app opens again.
+# The daemon is not stopped here. It keeps running the CLI it was started from
+# and the new app restarts it on the bundled CLI once no task is running.
+# Returns 0 when $LIGHTICA_APP is the published version afterwards; otherwise it
+# has reported why.
+install_lightica() {  # $1 = published version, $2 = installed version, $3 = the daemon's active tasks
+  local want=$1 have=$2 tasks=$3 zip sha team stage new pid id keep="$STATE_DIR/lightica-previous"
+  zip="$LIGHTICA_FEED_DIR/lightica-$want-mac-arm64.zip"
+  [ -f "$zip" ] || { cli_lag "Mac Studio Lightica(\`${have:-?}\`)를 \`$want\`로 바꿀 zip이 피드에 없음 ($(basename "$zip"))"; return 1; }
+  # With "앱 종료 시 자동 중지" on, quitting the app stops the daemon, and it asks first while tasks run.
+  if [ "$tasks" -gt 0 ] && python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("autoStop") else 1)' "$LIGHTICA_PREFS" 2>/dev/null; then
+    cli_lag "Mac Studio Lightica가 \`${have:-?}\` — 진행 중 태스크 ${tasks}개와 \"앱 종료 시 자동 중지\" 설정 때문에 \`$want\` 설치를 미룸"
+    return 1
+  fi
+  if [ "$DRY_RUN" = 1 ]; then log "dry-run: would install Lightica $want over $LIGHTICA_APP (now ${have:-none})"; return 1; fi
+
+  sha="$(python3 -c 'import json,sys
+for r in json.load(open(sys.argv[1])).get("releases",[]):
+    for f in r.get("files",[]):
+        if f.get("name")==sys.argv[2]: print(f.get("sha256","")); sys.exit()' "$LIGHTICA_FEED_DIR/releases.json" "$(basename "$zip")" 2>/dev/null)"
+  team="$(signing_team "$LIGHTICA_APP")"
+  stage="$(mktemp -d "$(dirname "$LIGHTICA_APP")/.lightica-update.XXXXXX" 2>/dev/null)" \
+    || { failed "Mac Studio Lightica \`$want\` 설치 실패 — $(dirname "$LIGHTICA_APP")에 쓸 수 없음"; return 1; }
+  new="$stage/$(basename "$LIGHTICA_APP")"
+  # Same rule as the in-app updater: only a build signed by the installed app's team replaces it.
+  if ! { [ -n "$sha" ] && [ "$(shasum -a 256 "$zip" | cut -d' ' -f1)" = "$sha" ] \
+      && ditto -x -k "$zip" "$stage" && [ "$(app_version "$new")" = "$want" ] \
+      && [ "$(cli_version "$(bundled_cli "$new")")" = "$want" ] \
+      && codesign --verify --deep --strict "$new" 2>/dev/null \
+      && [ -n "$team" ] && [ "$(signing_team "$new")" = "$team" ]; }; then
+    rm -rf "$stage"
+    failed "Mac Studio Lightica \`$want\` 설치 실패 — 피드의 zip이 검증을 통과하지 못함(sha256·버전·서명 팀)"
+    return 1
+  fi
+
+  pid="$(lightica_pid)"
+  if [ -n "$pid" ]; then
+    kill -TERM "$pid" 2>/dev/null
+    if ! wait_while 60 kill -0 "$pid"; then
+      rm -rf "$stage"
+      failed "Mac Studio Lightica \`$want\` 설치 실패 — 실행 중인 앱이 종료되지 않음(열린 확인 창이 있는지 확인)"
+      return 1
+    fi
+  fi
+  # An update the app had already downloaded is installed by its own updater as it quits.
+  sleep 3
+  id="$(defaults read "$LIGHTICA_APP/Contents/Info.plist" CFBundleIdentifier 2>/dev/null)"
+  [ -z "$id" ] || wait_while 120 pgrep -f "$id.ShipIt" || log "Lightica: the app's own installer is still running after 120s"
+  if [ "$(app_version "$LIGHTICA_APP")" != "$want" ]; then
+    rm -rf "$keep"; mkdir -p "$keep"
+    if ! { mv "$LIGHTICA_APP" "$keep/" && mv "$new" "$LIGHTICA_APP"; }; then
+      [ -d "$LIGHTICA_APP" ] || mv "$keep/$(basename "$LIGHTICA_APP")" "$LIGHTICA_APP"
+      rm -rf "$stage"
+      open -g "$LIGHTICA_APP" 2>/dev/null
+      failed "Mac Studio Lightica \`$want\` 설치 실패 — 앱을 바꾸지 못해 \`$(app_version "$LIGHTICA_APP")\`로 되돌림"
+      return 1
+    fi
+  fi
+  rm -rf "$stage"
+  open -g "$LIGHTICA_APP" || { failed "Mac Studio Lightica \`$want\`를 설치했지만 다시 열지 못함 — Mac Studio에서 Lightica를 실행"; return 1; }
+  changed "Mac Studio Lightica \`${have:-?}\` → \`$want\` 설치 — 데몬은 진행 중 태스크가 끝나면 새 CLI로 다시 뜸"
+}
+
 check_cli() {
-  local want prod app_ver profile d_ver="-" d_tasks=0 sa_ver behind
+  local want prod app_ver profile d_ver="-" d_tasks=0 sa_ver behind reported=0 i
   want="$(feed_latest version)"
   [ -n "$want" ] || { log "CLI: no Lightica release in the feed — skipped"; return; }
   prod="$(env_get MULTICA_IMAGE_TAG)"; prod="${prod#v}"
@@ -494,16 +576,25 @@ check_cli() {
 
   # The Mac Studio's Lightica and the daemon it runs: the CLI this workspace's agents use.
   if [ -d "$LIGHTICA_APP" ]; then
-    app_ver="$(defaults read "$LIGHTICA_APP/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null)"
+    app_ver="$(app_version "$LIGHTICA_APP")"
     profile="${LIGHTICA_PROFILE:-$(ls "$HOME/.multica/profiles" 2>/dev/null | grep '^lightica-' | head -1)}"
-    if [ -n "$profile" ]; then
-      read -r d_ver d_tasks < <("$(bundled_cli "$LIGHTICA_APP")" daemon status --profile "$profile" --output json 2>/dev/null \
-        | python3 -c 'import json,sys
-d=json.load(sys.stdin); up=d.get("status")=="running"
-print((d.get("cli_version") or "?") if up else "-", d.get("active_task_count",0) if up else 0)' 2>/dev/null || echo "- 0")
+    [ -z "$profile" ] || read -r d_ver d_tasks < <(lightica_daemon "$profile")
+    if [ "$app_ver" != "$want" ] && [ "$LIGHTICA_SELF_UPDATE" = 1 ]; then
+      if install_lightica "$want" "$app_ver" "$d_tasks"; then
+        app_ver="$want"
+        # The new app takes over the daemon: give an idle one time to come back on the bundled CLI.
+        for i in $(seq 1 24); do
+          [ -z "$profile" ] && break
+          read -r d_ver d_tasks < <(lightica_daemon "$profile")
+          { [ "$d_ver" = "$want" ] || [ "$d_tasks" -gt 0 ]; } && break
+          sleep 5
+        done
+      else
+        reported=1
+      fi
     fi
     if [ "$app_ver" != "$want" ]; then
-      cli_lag "Mac Studio Lightica가 \`${app_ver:-?}\` — 게시된 \`$want\`(번들 CLI 포함)을 아직 설치하지 않음: Mac Studio의 Lightica에서 **지금 업데이트**"
+      [ "$reported" = 1 ] || cli_lag "Mac Studio Lightica가 \`${app_ver:-?}\` — 게시된 \`$want\`(번들 CLI 포함)을 아직 설치하지 않음: Mac Studio의 Lightica에서 **지금 업데이트**"
     elif [ -z "$profile" ]; then
       log "CLI: Mac Studio Lightica on \`$app_ver\`; no lightica-* daemon profile to check"
     elif [ "$d_ver" = "-" ]; then

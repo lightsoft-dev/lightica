@@ -169,6 +169,7 @@ Lightica는 multica-ai 릴리스로 바뀌지 않습니다. 업데이트는 팀 
 - 빌드나 공증이 실패하면 피드는 이전 버전 그대로이고, 실패 이슈가 전담 에이전트에게 갑니다. 다음 날 다시 시도합니다. 빌드는 ops 체크아웃(`~/.multica/ops/multica-custom`)에서 하고, 로그는 그날의 `~/.multica/ops/logs/daily-update-*.log`에 남습니다.
 - 서명 키체인, 공증 프로필, CLI 로그인을 launchd 세션에서 씁니다. 그래서 Mac Studio에 사용자가 로그인돼 있어야 합니다(로그인 키체인 잠금 해제). 이때 화면은 보통 잠겨 있으므로 공증 프로필은 서명용 키체인에 있어야 합니다(`signing.sh notary`, 위 "처음 한 번").
 - 끄려면 `~/.multica/ops/config.env`에 `DESKTOP_RELEASE=0`을 넣습니다.
+- Mac Studio에 설치된 Lightica는 같은 작업이 게시 직후 새 버전으로 바꿉니다(`lightsoft/ops/README.md` "Mac Studio Lightica 자동 설치"). 팀원 기기는 각자 **지금 업데이트**로 설치합니다.
 - 급하면 사람이 `release.sh`로 바로 게시해도 됩니다. 다음 자동 작업은 그 빌드의 커밋을 기준으로 봅니다. 두 실행이 겹치면 나중 것이 시작 단계에서 멈춥니다(`.release.pid`).
 - merge가 충돌로 실패하면, 아래 파일에서 Lightica 값(이름·ID·스킴·경로·팀 피드와 설치 판단)을 유지하는 쪽으로 풉니다.
   - `apps/desktop/electron-builder.yml`(`publish`, `detectUpdateChannel`, `extraMetadata`), `apps/desktop/package.json`

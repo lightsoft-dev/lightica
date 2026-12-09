@@ -1,4 +1,5 @@
 import type { RuntimeModel } from "@multica/core/types";
+import { resolveClaudeAliasEntry } from "@multica/core/lightsoft/run-models";
 
 // Claude Code appends a context-window modifier to some runtime-native model
 // IDs (for example, claude-opus-5[1m]). Restrict inheritance to a numeric
@@ -32,9 +33,13 @@ export function findModelCapabilityEntry(
   // model the user just picked — and hiding a model's own effort picker is how
   // that failure would show up (MUL-6961). Mirrors the daemon's lookup in
   // ValidateThinkingLevelWith.
-  return models.find(
+  const exact = models.find(
     (entry) => modelIdForCapabilityLookup(provider, entry.id) === lookupId,
   );
+  if (exact || provider !== "claude") return exact;
+  // Lightsoft (LIGH-845): a family alias (`opus`) runs the newest model of
+  // that family; the daemon passes its effort through to the CLI.
+  return resolveClaudeAliasEntry(models, model);
 }
 
 /**

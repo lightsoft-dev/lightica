@@ -17,6 +17,7 @@ import { useT } from "../../../i18n";
 import { UnavailableModelsNote } from "../unavailable-models-note";
 import { ModelSearchHeader } from "../model-search-header";
 import { TooltipHint } from "@multica/ui/components/common/tooltip-hint";
+import { modelTriggerText } from "../../../lightsoft/model-display/labels";
 
 /**
  * Inline model picker for the agent inspector. Lighter cousin of
@@ -90,8 +91,10 @@ export function ModelPicker({
   );
   const canCreate = trimmedSearch.length > 0 && !exactMatch;
 
-  const triggerLabel = value || t(($) => $.pickers.model_default);
-  const triggerTitle = t(($) => $.pickers.model_tooltip, { value: triggerLabel });
+  // Lightsoft (LIGH-845): the catalog name, and the version an alias runs.
+  const triggerText = modelTriggerText(models, value, t(($) => $.pickers.model_default));
+  const triggerLabel = triggerText.label;
+  const triggerTitle = t(($) => $.pickers.model_tooltip, { value: triggerText.title });
 
   const select = async (id: string) => {
     setOpen(false);

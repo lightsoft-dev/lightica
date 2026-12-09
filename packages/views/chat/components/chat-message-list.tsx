@@ -71,6 +71,7 @@ import { stripChatQuickActionsProtocol } from "../lib/quick-actions";
 import { useLocale, useT } from "../../i18n";
 import { isAnnotatableChatMessage, type ChatAnnotations } from "./use-chat-annotations";
 import { ChatWakeupCards, ChatWakeupDivider, useWakeupsBySourceTask } from "./chat-wakeups";
+import { RunModelCaption } from "../../lightsoft/model-display/run-model-caption";
 
 // ─── Public component ────────────────────────────────────────────────────
 
@@ -1095,6 +1096,8 @@ function MessageFooter({
       ) : timeLabel ? (
         <div className="text-caption text-muted-foreground">{timeLabel}</div>
       ) : null}
+      {/* Lightsoft (LIGH-845) */}
+      <RunModelCaption message={message} />
       {showCopy && (
         <MessageCopyButton content={copyContent} />
       )}

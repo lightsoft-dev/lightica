@@ -3553,10 +3553,12 @@ export class ApiClient {
 
   async listAgentTasksPage(
     agentId: string,
-    options: { limit?: number; before?: string; signal?: AbortSignal } = {},
+    // Lightsoft (LIGH-845): includeUsage asks for each run's token usage.
+    options: { limit?: number; before?: string; signal?: AbortSignal; includeUsage?: boolean } = {},
   ): Promise<{ tasks: AgentTask[]; nextCursor: string | null }> {
     const search = new URLSearchParams({ limit: String(options.limit ?? 200) });
     if (options.before) search.set("before", options.before);
+    if (options.includeUsage) search.set("include_usage", "true");
     const response = await this.fetchRaw(`/api/agents/${agentId}/tasks?${search}`, {
       signal: options.signal,
     });

@@ -1,0 +1,5 @@
+"Title" = "제목";
+"Details" = "내용";
+"What task should be added?" = "어떤 할 일을 추가할까요?";
+"Add ${taskTitle}" = "${taskTitle} 추가";
+"Creates an issue without opening the app. The project, status and assignee come from Settings > Quick add in the app." = "앱을 열지 않고 이슈를 만듭니다. 프로젝트, 상태, 담당자는 앱의 Settings > Quick add에서 고른 기본값을 따릅니다.";

@@ -3,7 +3,7 @@
 `apps/mobile`(Expo, iOS)을 팀 서버에 붙여 빌드한 앱입니다(LIGH-834). upstream 앱에 두 가지를 더했습니다.
 
 - **Lightica 브랜드**: 앱 이름, 아이콘, 런치 화면, 로그인 화면 로고, 화면 문구의 제품 이름.
-- **빠른 추가**: 단축어 앱과 Siri에서 쓰는 "할 일 추가" 동작. 앱을 열지 않고 이슈를 만듭니다.
+- **빠른 추가**: 단축어 앱, Spotlight 검색, Siri에서 쓰는 **Add Task** 동작. 앱을 열지 않고 이슈를 만듭니다.
 
 스토어·TestFlight에는 올리지 않았습니다. 지금은 Mac에서 직접 빌드해 iPhone에 설치합니다.
 
@@ -50,7 +50,7 @@ assentd run --need LIGHTICA_CF_ACCESS --reason "Lightica iPhone 앱 빌드" -- s
 ## 빠른 추가 (단축어)
 
 1. 앱에 로그인하고 워크스페이스를 한 번 엽니다. 이때 기본값이 저장됩니다.
-2. 단축어 앱 → 새 단축어 → 동작 추가에서 **Lightica → 할 일 추가**를 고릅니다.
+2. 단축어 앱 → 새 단축어 → 동작 추가에서 **Lightica → Add Task**를 고릅니다. 단축어 앱 갤러리의 앱 단축어 목록과 Spotlight 검색("Lightica" 또는 "Add Task")에도 같은 동작이 나옵니다.
 3. "제목"을 **매번 묻기**로 두거나, 앞 단계(텍스트 받아쓰기, 공유 시트 입력 등)의 결과를 넣습니다. "내용"은 선택입니다.
 4. 홈 화면, 동작 버튼, 잠금 화면 위젯, Siri("Lightica에 할 일 추가")로 실행합니다. 결과로 이슈 번호(예: `LIGH-900`)를 돌려주므로 다음 동작에서 쓸 수 있습니다.
 
@@ -96,3 +96,9 @@ bash apps/mobile/lightsoft/quick-add/native/test.sh   # Swift 요청·오류 처
 ```
 
 단축어 동작 자체(App Intents 등록, Keychain 읽기)는 실제 기기나 시뮬레이터에 설치해 단축어 앱에서 확인합니다.
+
+### 동작 이름과 Siri 문구의 언어
+
+동작 이름과 문구의 원문은 영어이고(`LighticaQuickAddIntent.swift`), 번역은 `apps/mobile/lightsoft/quick-add/native/<언어>.lproj/`에 둡니다. `AppShortcuts.strings`는 Siri·Spotlight 문구, `Localizable.strings`는 입력 항목 이름입니다. 언어를 추가하려면 폴더를 하나 더 만들면 됩니다.
+
+iOS는 기기 언어의 문구가 없으면 앱 단축어를 등록하지 않습니다. 그래서 한국어 기기에는 `ko.lproj/AppShortcuts.strings`가 꼭 있어야 합니다. 플러그인은 이 파일들을 언어별 파일이 아니라 지역화 리소스 하나(variant group)로 프로젝트에 넣습니다. `AppShortcuts.strings` 리소스가 둘 이상이면 Xcode가 문구 데이터 생성을 경고 없이 건너뜁니다. 빌드 뒤에는 앱 번들의 `Metadata.appintents/root.ssu.yaml`에 `locale: ko`가 있는지로 확인합니다.

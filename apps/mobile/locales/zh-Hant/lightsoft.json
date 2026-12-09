@@ -9,7 +9,7 @@
     "assignee": "負責人",
     "shortcut": "捷徑",
     "step_open": "在「捷徑」App 中新增一個捷徑。",
-    "step_action": "加入本 App 的「할 일 추가」動作。",
+    "step_action": "加入本 App 的「Add Task」動作。",
     "step_title": "將標題設為「每次都詢問」，或傳入其他動作的文字。",
     "step_run": "從主畫面、動作按鈕或 Siri 執行，不需開啟 App。"
   }

@@ -19,24 +19,29 @@ enum LighticaQuickAddError: Error, Equatable {
   case rejected(status: Int, message: String)
   case unreachable(String)
 
+  /// Shown by Shortcuts when the action fails, in Korean or English.
   var message: String {
+    let ko = LighticaQuickAdd.prefersKorean
     switch self {
     case .signedOut:
-      return "로그인되어 있지 않습니다. 앱을 열어 로그인해 주세요."
+      return ko ? "로그인되어 있지 않습니다. 앱을 열어 로그인해 주세요." : "Not signed in. Open the app and sign in."
     case .locked:
-      return "iPhone 잠금을 해제한 뒤 다시 실행해 주세요."
+      return ko ? "iPhone 잠금을 해제한 뒤 다시 실행해 주세요." : "Unlock your iPhone and run this again."
     case .noWorkspace:
-      return "워크스페이스를 찾지 못했습니다. 앱을 한 번 열어 주세요."
+      return ko ? "워크스페이스를 찾지 못했습니다. 앱을 한 번 열어 주세요." : "No workspace found. Open the app once."
     case .notConfigured:
-      return "빠른 추가 설정이 없습니다. 앱을 한 번 열어 주세요."
+      return ko ? "빠른 추가 설정이 없습니다. 앱을 한 번 열어 주세요." : "Quick add is not set up. Open the app once."
     case .emptyTitle:
-      return "제목이 비어 있습니다."
+      return ko ? "제목이 비어 있습니다." : "The title is empty."
     case .sessionExpired:
-      return "로그인이 만료되었습니다. 앱을 열어 다시 로그인해 주세요."
+      return ko ? "로그인이 만료되었습니다. 앱을 열어 다시 로그인해 주세요." : "Your session expired. Open the app and sign in again."
     case .rejected(let status, let message):
-      return message.isEmpty ? "서버가 요청을 거부했습니다 (\(status))." : "추가하지 못했습니다: \(message)"
+      if message.isEmpty {
+        return ko ? "서버가 요청을 거부했습니다 (\(status))." : "The server rejected the request (\(status))."
+      }
+      return ko ? "추가하지 못했습니다: \(message)" : "Could not add the task: \(message)"
     case .unreachable(let detail):
-      return "서버에 연결하지 못했습니다. \(detail)"
+      return ko ? "서버에 연결하지 못했습니다. \(detail)" : "Could not reach the server. \(detail)"
     }
   }
 }
@@ -66,6 +71,10 @@ enum LighticaQuickAdd {
   static let tokenKey = "multica_token"
   static let workspaceSlugKey = "multica_current_workspace_slug"
   static let configKey = "lightica_quick_add"
+
+  static var prefersKorean: Bool {
+    Locale.preferredLanguages.first?.hasPrefix("ko") ?? false
+  }
 
   /// expo-secure-store keeps each value as a generic password whose account is
   /// the key. Current versions use the first service; the bare one is where

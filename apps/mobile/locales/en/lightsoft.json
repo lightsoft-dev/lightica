@@ -9,7 +9,7 @@
     "assignee": "Assignee",
     "shortcut": "Shortcuts",
     "step_open": "In the Shortcuts app, create a new shortcut.",
-    "step_action": "Add the \"할 일 추가\" action of this app.",
+    "step_action": "Add the \"Add Task\" action of this app.",
     "step_title": "Set the title to \"Ask Each Time\", or pass in text from another action.",
     "step_run": "Run it from the Home Screen, the Action button, or Siri. The app stays closed."
   }

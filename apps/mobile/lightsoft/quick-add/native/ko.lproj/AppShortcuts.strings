@@ -1,0 +1,3 @@
+"Add a task in ${applicationName}" = "${applicationName}에 할 일 추가";
+"Add task to ${applicationName}" = "${applicationName}에 태스크 추가";
+"${applicationName} add task" = "${applicationName} 할 일 추가";

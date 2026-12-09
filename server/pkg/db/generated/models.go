@@ -803,6 +803,9 @@ type Comment struct {
 	RecoverySettledAt  pgtype.Timestamptz `json:"recovery_settled_at"`
 	DeletedAt          pgtype.Timestamptz `json:"deleted_at"`
 	SuppressedAgentIds []pgtype.UUID      `json:"suppressed_agent_ids"`
+	PinnedAt           pgtype.Timestamptz `json:"pinned_at"`
+	PinnedByType       pgtype.Text        `json:"pinned_by_type"`
+	PinnedByID         pgtype.UUID        `json:"pinned_by_id"`
 }
 
 type CommentIdempotencyReceipt struct {
@@ -938,6 +941,7 @@ type Doc struct {
 	UpdatedByID   pgtype.UUID        `json:"updated_by_id"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+	Position      pgtype.Float8      `json:"position"`
 }
 
 type DocCollabState struct {
@@ -976,6 +980,7 @@ type DocFolder struct {
 	CreatedByID   pgtype.UUID        `json:"created_by_id"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+	Position      pgtype.Float8      `json:"position"`
 }
 
 type DocRevision struct {
@@ -1830,6 +1835,7 @@ type ProjectFolder struct {
 	CreatorID   pgtype.UUID        `json:"creator_id"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	ParentID    pgtype.UUID        `json:"parent_id"`
 }
 
 type ProjectMember struct {

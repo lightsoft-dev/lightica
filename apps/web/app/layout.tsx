@@ -99,7 +99,7 @@ export const metadata: Metadata = {
     template: TITLE_TEMPLATE,
   },
   description:
-    "Source-available platform that turns coding agents into real teammates. Assign tasks, track progress, compound skills.",
+    "The team workspace for coding agents. Connect Antigravity, Claude Code, Codex, and more to one shared board — run recurring engineering work and review every result.",
   // Lightsoft fork (LIGH-257): the team client wears the Lightica icon.
   icons: {
     icon: [{ url: LIGHTICA_FAVICON, type: "image/svg+xml" }],
@@ -129,8 +129,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    site: "@multica_hq",
-    creator: "@multica_hq",
+    site: "@MulticaAI",
+    creator: "@MulticaAI",
   },
   alternates: {
     canonical: "/",

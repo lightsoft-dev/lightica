@@ -20,7 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: LIGHTICA_NAME,
     short_name: LIGHTICA_NAME,
     description:
-      "Assign tasks to coding agents, track progress, and keep your team's work in one place.",
+      "The team workspace for coding agents — assign tasks, run recurring checks, and review every result together.",
     start_url: PWA_START_URL,
     scope: "/",
     display: "standalone",

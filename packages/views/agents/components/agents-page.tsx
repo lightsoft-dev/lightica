@@ -44,7 +44,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@multica/ui/components/ui/tooltip";
-import { TruncatedTooltip } from "@multica/ui/components/common/truncated-tooltip";
 import { useNavigation } from "../../navigation";
 import { ActorAvatar } from "../../common/actor-avatar";
 import { ProviderLogo } from "../../runtimes/components/provider-logo";
@@ -176,6 +175,7 @@ export function rowMatchesFilters(
 import { isAccessChangeReady } from "@multica/core/agents";
 import { AgentBatchToolbar } from "./agent-batch-toolbar";
 import { AgentsIntro } from "./agents-intro";
+import { AgentModelCell } from "../../lightsoft/model-display/agent-model-cell";
 export { isAccessChangeReady };
 
 export interface AgentsPageProps {
@@ -601,13 +601,10 @@ export function AgentsPage(_props: AgentsPageProps = {}) {
       {
         key: "model",
         header: t(($) => $.columns.model),
-        width: 140,
+        width: 168,
         hideable: true,
-        cell: (row) => (
-          <TruncatedTooltip content={row.agent.model || undefined}>
-            <span className="min-w-0 truncate">{row.agent.model || "—"}</span>
-          </TruncatedTooltip>
-        ),
+        // Lightsoft (LIGH-845): model by name, with its effort.
+        cell: (row) => <AgentModelCell agent={row.agent} runtime={row.runtime} />,
       },
       {
         key: "lastActive",

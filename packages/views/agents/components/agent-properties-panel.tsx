@@ -30,6 +30,7 @@ import { ModelPicker } from "./inspector/model-picker";
 import { RuntimePicker } from "./inspector/runtime-picker";
 import { ThinkingPropRow } from "./inspector/thinking-prop-row";
 import { useExecutionControls } from "./inspector/use-execution-controls";
+import { LastRunModelRow } from "../../lightsoft/model-display/last-run-model-row";
 import { AgentPerformanceSummary, SuccessRate } from "./tabs/activity-tab";
 
 const ACCESS_ICONS = {
@@ -178,6 +179,8 @@ export function AgentPropertiesPanel({
               canEdit={canEdit}
               onChange={(thinkingLevel) => update({ thinking_level: thinkingLevel })}
             />
+            {/* Lightsoft (LIGH-845) */}
+            <LastRunModelRow agentId={agent.id} />
           </>
         )}
 

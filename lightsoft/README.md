@@ -69,6 +69,14 @@ make web-dev    # http://localhost:13100, API는 운영 127.0.0.1:8080
 - 포크 코드는 새 파일에 모았습니다: `server/internal/{handler,service}/lightsoft_chat_model.go`, `server/pkg/db/queries/lightsoft_chat_model.sql`, `packages/core/chat/model-selection.ts`, `packages/core/api/lightsoft-chat-model-selection.ts`, `packages/views/chat/components/chat-model-selection-picker.tsx`.
 - upstream 파일에는 연결 코드만 몇 줄 넣었습니다: `chat.go`, `task.go`, `daemon.go`, `router.go`, `client.ts`, `use-chat-controller.ts`, `chat-page.tsx`, `chat-window.tsx`. 릴리스 merge에서 충돌이 나면 이 지점부터 확인하세요.
 
+### 모델 이름·effort 표시 (LIGH-845)
+
+- 모델 선택기(에이전트 속성·설정, 채팅 입력창)는 raw id 대신 카탈로그 이름을 보여 줍니다. Claude 별칭은 지금 실제로 도는 버전을 함께 보여 줍니다(`opus` → `Opus 5.5 (opus)`). 모델이 비어 있으면 Claude는 CLI 기본 모델을 붙여 `기본값 · Opus 5.5`로 보여 줍니다.
+- 별칭은 런타임 카탈로그에서 같은 계열의 가장 높은 버전으로 풉니다. 카탈로그는 데몬이 resolved id(`claude-opus-5-5`)로만 보내기 때문입니다. 같은 이유로 `opus` 에이전트의 effort 행과 채팅 effort 선택기가 숨겨져 있었는데, 이제 보입니다. 데몬은 별칭의 effort를 검증하지 못하면 CLI에 그대로 넘깁니다.
+- 에이전트 목록 모델 열은 `Opus 5.5 · 기본`처럼 모델과 effort를 함께 보여 줍니다. 비어 있으면 `런타임 기본값`/`기본`으로 표시합니다.
+- 실제로 쓰인 모델은 런의 토큰 usage에서 읽습니다(`GET /api/agents/{id}/tasks?include_usage=true`, upstream API). 에이전트 속성의 "최근 런 모델"과 채팅 답변 아래 `· Opus 5.5`가 이 값입니다. 에이전트의 최근 런 50개 안에 있는 답변만 표시합니다. 런의 effort는 기록되지 않아 표시하지 않습니다.
+- 서버·DB·데몬 변경은 없습니다. 포크 코드는 `packages/core/lightsoft/run-models/`, `packages/views/lightsoft/model-display/`에 있고, upstream 파일에는 연결 코드만 넣었습니다: `model-capability.ts`, `model-picker.tsx`, `agents-page.tsx`, `agent-properties-panel.tsx`, `chat-message-list.tsx`, `client.ts`(`includeUsage` 옵션).
+
 ### 한글 등 비라틴 입력 상태에서도 단축키 동작 (LIGH-346)
 
 - 한글 입력 상태에서 `ㄷ`을 누르면 `E` 단축키가 동작합니다. 비라틴 글자(한글, 키릴, 그리스, 가나 등)는 `KeyboardEvent.key` 대신 물리 키(`code`, 예: `KeyE`)로 해석합니다. 라틴 배열(AZERTY, Dvorak, 독일어 등)은 지금처럼 입력된 글자 그대로 씁니다.

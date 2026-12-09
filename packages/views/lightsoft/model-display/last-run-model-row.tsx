@@ -23,7 +23,7 @@ export function LastRunModelRow({ agentId }: { agentId: string }) {
   if (!run) return null;
   return (
     <ObjectProperty label="최근 런 모델">
-      <span className="flex min-w-0 items-center gap-1.5 px-1.5" title={run.model}>
+      <span className="flex min-w-0 items-center gap-1 px-1.5" title={run.model}>
         <span className="truncate">{prettyModelId(run.model)}</span>
         {run.at ? (
           <span className="shrink-0 text-muted-foreground">· {timeAgo(run.at)}</span>

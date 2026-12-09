@@ -75,7 +75,7 @@ export function agentModelSummary({
     modelText = entry ? `${RUNTIME_DEFAULT} (${entry.label})` : RUNTIME_DEFAULT;
     modelTitle = entry ? `${RUNTIME_DEFAULT} → ${entry.id}` : RUNTIME_DEFAULT;
   }
-  const effort = thinkingLevel ? effortLabel(entry, thinkingLevel) : EFFORT_DEFAULT_SHORT;
+  const effort = thinkingLevel ? effortLabel(entry, thinkingLevel, models) : EFFORT_DEFAULT_SHORT;
   const effortTitle = thinkingLevel ? effort : RUNTIME_DEFAULT;
   return {
     model: modelText,

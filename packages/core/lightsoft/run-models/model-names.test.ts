@@ -96,6 +96,7 @@ describe("runtimeDefaultModel", () => {
 describe("effortLabel", () => {
   it("uses the model's own label and falls back to the raw value", () => {
     expect(effortLabel(CLAUDE[0], "xhigh")).toBe("Extra high");
+    expect(effortLabel(undefined, "xhigh", CLAUDE)).toBe("Extra high");
     expect(effortLabel(undefined, "max")).toBe("max");
   });
 });

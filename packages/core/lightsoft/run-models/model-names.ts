@@ -118,10 +118,19 @@ export function runtimeDefaultModel(
   return models.find((m) => m.default);
 }
 
-/** The label for an effort value, from the model's catalog when it lists it. */
-export function effortLabel(entry: RuntimeModel | undefined, level: string): string {
-  const found = entry?.thinking?.supported_levels.find((l) => l.value === level);
-  if (found) return found.label;
+/**
+ * The label for an effort value: the model's own, else any catalog row's
+ * (one CLI labels a level the same on every model), else the raw value.
+ */
+export function effortLabel(
+  entry: RuntimeModel | undefined,
+  level: string,
+  models: readonly RuntimeModel[] = [],
+): string {
+  for (const row of entry ? [entry, ...models] : models) {
+    const found = row.thinking?.supported_levels.find((l) => l.value === level);
+    if (found) return found.label;
+  }
   return level;
 }
 

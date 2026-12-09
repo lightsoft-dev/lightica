@@ -11,12 +11,14 @@ import {
   type QuickAddConfig,
   type QuickAddDefaults,
 } from "./config";
+import { EDGE_ACCESS_HEADERS } from "../edge-access";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
 
 // Shortcuts can run the action right after a restart, before the app itself has
 // been opened; the default (when unlocked) would also do, this is just no
-// stricter than the action needs. Nothing here is a credential.
+// stricter than the action needs. The proxy headers, when the build has them,
+// are the only credential here; the session token is stored separately.
 const OPTIONS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
 };
@@ -37,12 +39,13 @@ export const useQuickAddStore = create<QuickAddState>((set, get) => ({
     const current = get().config;
     if (current) return Promise.resolve(current);
     loading ??= SecureStore.getItemAsync(QUICK_ADD_STORAGE_KEY, OPTIONS).then((json) => {
-      const config = parseQuickAddConfig(json, API_URL);
+      const config = parseQuickAddConfig(json, API_URL, { ...EDGE_ACCESS_HEADERS });
       set({ config });
-      // A build pointed at another server must not leave the action posting
-      // to the previous one.
+      // Written on every change, including first launch: the action needs the
+      // server URL and proxy headers even before any defaults are picked, and a
+      // build pointed at another server must not leave it posting to the old one.
       const normalized = JSON.stringify(config);
-      if (json && json !== normalized) {
+      if (json !== normalized) {
         void SecureStore.setItemAsync(QUICK_ADD_STORAGE_KEY, normalized, OPTIONS);
       }
       return config;

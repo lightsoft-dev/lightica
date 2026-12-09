@@ -50,6 +50,7 @@ struct LighticaQuickAddDefaults: Decodable, Equatable {
 
 struct LighticaQuickAddConfig: Decodable {
   var apiUrl: String
+  var headers: [String: String]?
   var workspaces: [String: LighticaQuickAddDefaults]
 }
 
@@ -131,6 +132,10 @@ enum LighticaQuickAdd {
     request.setValue(slug, forHTTPHeaderField: "X-Workspace-Slug")
     request.setValue("mobile", forHTTPHeaderField: "X-Client-Platform")
     request.setValue("ios", forHTTPHeaderField: "X-Client-OS")
+    // Whatever the server's access proxy requires (see ../../edge-access.ts).
+    for (name, value) in config.headers ?? [:] {
+      request.setValue(value, forHTTPHeaderField: name)
+    }
     return request
   }
 

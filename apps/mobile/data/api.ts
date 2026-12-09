@@ -138,6 +138,7 @@ import { getCurrentSlug } from "./workspace-store";
 import { parseWithFallback } from "@/lib/parse-response";
 import { createRequestId } from "@/lib/request-id";
 import { buildCommentUpdateBody } from "./revision";
+import { EDGE_ACCESS_HEADERS } from "@/lightsoft/edge-access";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -227,6 +228,7 @@ class ApiClient {
       "X-Client-OS": "ios",
       "X-Client-Version": "0.1.0",
       "X-Request-ID": rid,
+      ...EDGE_ACCESS_HEADERS,
       ...((init.headers as Record<string, string>) ?? {}),
     };
     if (this.token) {
@@ -1341,6 +1343,7 @@ class ApiClient {
       "X-Client-OS": "ios",
       "X-Client-Version": "0.1.0",
       "X-Request-ID": rid,
+      ...EDGE_ACCESS_HEADERS,
     };
     if (this.token) headers["Authorization"] = `Bearer ${this.token}`;
     const slug = getCurrentSlug();

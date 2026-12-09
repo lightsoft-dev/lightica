@@ -14,7 +14,7 @@ const API = "https://api.example.test";
 
 describe("parseQuickAddConfig", () => {
   it("starts empty for missing, malformed or foreign documents", () => {
-    const empty = { version: 1, apiUrl: API, workspaces: {} };
+    const empty = { version: 1, apiUrl: API, headers: {}, workspaces: {} };
     expect(parseQuickAddConfig(null, API)).toEqual(empty);
     expect(parseQuickAddConfig("{", API)).toEqual(empty);
     expect(parseQuickAddConfig('{"version":2,"workspaces":{}}', API)).toEqual(empty);
@@ -24,13 +24,15 @@ describe("parseQuickAddConfig", () => {
     const stored = JSON.stringify({
       version: 1,
       apiUrl: "https://old.example.test",
+      headers: { "X-Proxy": "old" },
       workspaces: {
         acme: { projectId: "p1", status: "backlog", assigneeType: "agent", assigneeId: "a1" },
       },
     });
-    expect(parseQuickAddConfig(stored, API)).toEqual({
+    expect(parseQuickAddConfig(stored, API, { "X-Proxy": "1" })).toEqual({
       version: 1,
       apiUrl: API,
+      headers: { "X-Proxy": "1" },
       workspaces: {
         acme: { projectId: "p1", status: "backlog", assigneeType: "agent", assigneeId: "a1" },
       },

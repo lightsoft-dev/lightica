@@ -22,6 +22,7 @@
  *   before any business events. workspace_slug + client_platform passed as
  *   query params on the upgrade URL (RN's WebSocket can't set headers).
  */
+import { EDGE_ACCESS_HEADERS } from "@/lightsoft/edge-access";
 import type {
   WSEventPayload,
   WSEventType,
@@ -209,7 +210,16 @@ export class WSClient {
       url.searchParams.set("client_version", this.opts.clientVersion);
     }
 
-    const ws = new WebSocket(url.toString());
+    // Lightsoft fork: React Native's WebSocket takes request headers as a
+    // third argument; the access proxy needs them on the upgrade request.
+    const ws =
+      Object.keys(EDGE_ACCESS_HEADERS).length > 0
+        ? new (WebSocket as unknown as new (
+            url: string,
+            protocols: undefined,
+            options: { headers: Record<string, string> },
+          ) => WebSocket)(url.toString(), undefined, { headers: { ...EDGE_ACCESS_HEADERS } })
+        : new WebSocket(url.toString());
     this.ws = ws;
     this.logger.info("[ws] dialing", url.toString().replace(/token=[^&]*/, "token=…"));
 

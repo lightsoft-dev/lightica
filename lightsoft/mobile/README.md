@@ -19,9 +19,31 @@ pnpm ios:lightica                  # 시뮬레이터, Debug (Metro 필요)
 - iPhone은 USB가 아니어도 됩니다. Xcode에 한 번 페어링했고 Mac과 같은 네트워크에 있으면 Wi-Fi로 설치됩니다. `xcrun devicectl list devices`에서 `available (paired)`로 보이는 기기가 대상이고, 여러 대면 `--device <이름 또는 UDID>`를 붙입니다.
 - 스크립트는 `apps/mobile/.env.lightica`를 읽습니다. 서버 주소(`EXPO_PUBLIC_API_URL`), 브랜드 스위치(`EXPO_PUBLIC_APP_BRAND=lightica`), 빠른 추가의 첫 기본값이 들어 있습니다.
 - 개인 설정은 `apps/mobile/.env.lightica.local`(git 제외)에 둡니다. 예: `EXPO_APPLE_TEAM_ID`(Apple ID가 여러 팀에 속할 때), `EXPO_BUNDLE_IDENTIFIER_PROD`(기본 번들 ID `dev.lightsoft.lightica.mobile`로 서명할 수 없을 때).
-- 서버 주소가 tailnet 주소라서 **iPhone에서 Tailscale이 켜져 있어야** 로그인과 빠른 추가가 됩니다.
+- 기본 서버 주소는 tailnet 주소라서 **iPhone에서 Tailscale이 켜져 있어야** 로그인과 빠른 추가가 됩니다. Tailscale 없이 쓰려면 아래 "tailnet 밖에서 쓰기"대로 빌드합니다.
 - 무료 Apple ID로 서명한 빌드는 7일 뒤 다시 설치해야 합니다. 그 밖의 준비물은 `apps/mobile/README.md`와 같습니다.
 - `EXPO_PUBLIC_APP_BRAND`를 주지 않는 upstream 스크립트(`ios:device:prod:release` 등)는 그대로 Multica 앱을 만듭니다. 브랜드가 옵트인이라 upstream 설정 테스트와 브랜드 동기화 검사가 그대로 통과합니다.
+
+## tailnet 밖에서 쓰기 (Cloudflare Access 서비스 토큰)
+
+공개 주소(`lightsoft/access/README.md`의 Cloudflare Tunnel + Access)는 브라우저 로그인만 통과시키므로, 앱은 **Access 서비스 토큰**을 요청 헤더(`CF-Access-Client-Id`, `CF-Access-Client-Secret`)로 보내 통과합니다. 통과한 뒤에도 앱 로그인(이메일 코드)은 그대로 필요합니다. 서버·DB 변경은 없습니다.
+
+1. Cloudflare Zero Trust → Access → Service Auth에서 서비스 토큰을 만듭니다(예: `lightica-mobile`). Client Secret은 이때 한 번만 보입니다.
+2. Access 앱 "Lightica"에 정책을 하나 추가합니다: Action **Service Auth**, Include **Service Token** = 위 토큰. 기존 Allow 정책은 그대로 둡니다.
+3. 두 값을 금고에 넣고(`LIGHTICA_CF_ACCESS_ID`, `LIGHTICA_CF_ACCESS_SECRET`), 값이 환경변수로만 들어가게 빌드합니다. 파일에 적지 않습니다.
+
+```bash
+cd apps/mobile
+assentd run --need LIGHTICA_CF_ACCESS_ID,LIGHTICA_CF_ACCESS_SECRET --reason "Lightica iPhone 앱 빌드" -- sh -c '
+  EXPO_PUBLIC_API_URL=https://lightica.lightsoft.dev \
+  EXPO_PUBLIC_WEB_URL=https://lightica.lightsoft.dev \
+  EXPO_PUBLIC_CF_ACCESS_CLIENT_ID="$LIGHTICA_CF_ACCESS_ID" \
+  EXPO_PUBLIC_CF_ACCESS_CLIENT_SECRET="$LIGHTICA_CF_ACCESS_SECRET" \
+  pnpm ios:lightica:device:release'
+```
+
+- 셸에 이미 있는 값이 `.env.lightica`보다 우선하므로 주소도 이 명령에서 바뀝니다. 이 빌드는 tailnet 안팎 어디서나 같은 주소로 붙습니다.
+- 토큰은 앱 번들에 들어갑니다. 앱을 팀 밖에 배포하지 않는다는 전제이고, 새더라도 서버 로그인 화면까지만 열립니다. 의심되면 Cloudflare에서 토큰을 폐기하고 새 토큰으로 다시 빌드합니다. 토큰 만료일이 지나도 다시 빌드해야 합니다.
+- 헤더는 JS의 API 요청, WebSocket, 단축어 동작이 직접 붙입니다(`apps/mobile/lightsoft/edge-access.ts`). 이미지·첨부처럼 네이티브가 직접 받는 요청은 Access가 첫 응답에 주는 세션 쿠키로 통과하는 것을 전제로 하며, 실제 기기에서 확인이 필요합니다.
 
 ## 빠른 추가 (단축어)
 
@@ -52,12 +74,13 @@ pnpm ios:lightica                  # 시뮬레이터, Debug (Metro 필요)
 | 런치 화면 | `apps/mobile/lightsoft/launch-screen-plugin.js` |
 | 아이콘·런치 이미지 생성 | `lightsoft/desktop/make-icons.sh` → `apps/mobile/assets/lightica/` |
 | 로고 컴포넌트 | `apps/mobile/components/brand/lightica-logo.tsx` |
+| 접근 프록시 헤더(서비스 토큰) | `apps/mobile/lightsoft/edge-access.ts` |
 | 기본값 문서·저장·첫 기본값 | `apps/mobile/lightsoft/quick-add/{config,store,use-quick-add-seed}.ts` |
 | 단축어 동작(Swift)과 앱 타깃에 넣는 플러그인 | `apps/mobile/lightsoft/quick-add/native/`, `apps/mobile/lightsoft/quick-add/plugin.js` |
 | 설정 화면과 피커 | `apps/mobile/app/(app)/[workspace]/more/settings/quick-add.tsx`, `quick-add-picker/` |
 | 문구 | `apps/mobile/locales/*/lightsoft.json` |
 
-upstream 파일에는 연결 코드만 넣었습니다: `app.config.ts`, `app/(app)/[workspace]/_layout.tsx`, `more/settings.tsx`, `(auth)/login.tsx`, `(auth)/verify.tsx`, `lib/i18n/resources.ts`, `lib/i18n/singleton.ts`, `vitest.config.ts`, `package.json`(스크립트), 루트 `.gitignore`. 릴리스 merge에서 충돌이 나면 이 지점부터 확인하세요.
+upstream 파일에는 연결 코드만 넣었습니다: `app.config.ts`, `app/(app)/[workspace]/_layout.tsx`, `more/settings.tsx`, `(auth)/login.tsx`, `(auth)/verify.tsx`, `lib/i18n/resources.ts`, `lib/i18n/singleton.ts`, `data/api.ts`, `data/realtime/ws-client.ts`, `vitest.config.ts`, `package.json`(스크립트), 루트 `.gitignore`. 릴리스 merge에서 충돌이 나면 이 지점부터 확인하세요.
 
 Swift 동작은 JS 없이 실행되므로 앱이 expo-secure-store로 쓴 Keychain 항목(토큰, 현재 워크스페이스, 기본값 문서)을 직접 읽습니다. 키 이름과 저장 형식이 어긋나면 `apps/mobile/lightsoft/quick-add/config.test.ts`가 실패합니다. expo-secure-store를 올린 뒤 이 테스트가 깨지면 `LighticaQuickAddCore.swift`의 `keychainServices`를 맞춥니다.
 

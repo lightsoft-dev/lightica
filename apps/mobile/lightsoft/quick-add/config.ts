@@ -25,6 +25,8 @@ export interface QuickAddDefaults {
 export interface QuickAddConfig {
   version: 1;
   apiUrl: string;
+  /** Extra request headers the server's access proxy requires, if any. */
+  headers: Record<string, string>;
   workspaces: Record<string, QuickAddDefaults>;
 }
 
@@ -58,8 +60,12 @@ function parseDefaults(value: unknown): QuickAddDefaults | null {
 }
 
 /** Decodes the stored document; anything unreadable starts over empty. */
-export function parseQuickAddConfig(json: string | null, apiUrl: string): QuickAddConfig {
-  const empty: QuickAddConfig = { version: 1, apiUrl, workspaces: {} };
+export function parseQuickAddConfig(
+  json: string | null,
+  apiUrl: string,
+  headers: Record<string, string> = {},
+): QuickAddConfig {
+  const empty: QuickAddConfig = { version: 1, apiUrl, headers, workspaces: {} };
   if (!json) return empty;
   let raw: unknown;
   try {
@@ -77,8 +83,8 @@ export function parseQuickAddConfig(json: string | null, apiUrl: string): QuickA
     const defaults = parseDefaults(value);
     if (defaults) workspaces[slug] = defaults;
   }
-  // The URL always follows the running build, never the stored copy.
-  return { version: 1, apiUrl, workspaces };
+  // The URL and headers always follow the running build, never the stored copy.
+  return { version: 1, apiUrl, headers, workspaces };
 }
 
 interface Named {

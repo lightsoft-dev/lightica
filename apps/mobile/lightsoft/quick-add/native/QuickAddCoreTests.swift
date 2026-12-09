@@ -100,6 +100,17 @@ struct Tests {
     let plain = (try? JSONSerialization.jsonObject(with: StubProtocol.seenBody)) as? [String: String]
     check(plain == ["title": "Plain", "status": "todo"], "falls back to Todo with nothing attached")
 
+    // Proxy headers from the stored document go on the request.
+    var proxied = stored
+    proxied[LighticaQuickAdd.configKey] = config.replacingOccurrences(
+      of: #""workspaces""#, with: #""headers":{"X-Proxy-Id":"abc"},"workspaces""#)
+    _ = try? await LighticaQuickAdd.createIssue(
+      title: "Plain", details: nil, session: session, read: reader(proxied))
+    check(StubProtocol.seen?.value(forHTTPHeaderField: "X-Proxy-Id") == "abc", "sends proxy headers")
+    check(
+      StubProtocol.seen?.value(forHTTPHeaderField: "Authorization") == "Bearer tok",
+      "keeps the bearer token alongside them")
+
     // A base URL with a path prefix keeps it.
     var prefixed = stored
     prefixed[LighticaQuickAdd.configKey] = config.replacingOccurrences(

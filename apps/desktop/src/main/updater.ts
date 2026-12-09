@@ -87,6 +87,13 @@ export interface SetupAutoUpdaterOptions {
   readSigningTeam?: () => string | null | Promise<string | null>;
   /** Lightica: tell the user about an update outside the window, once per version. */
   onUpdateNotice?: (notice: UpdateNotice) => void;
+  onDownloadStateChange?: (state: UpdaterDownloadState) => void;
+}
+
+export interface AutoUpdaterController {
+  checkForUpdates: () => Promise<ManualUpdateCheckResult>;
+  installUpdate: () => Promise<void>;
+  getDownloadState: () => UpdaterDownloadState;
 }
 
 const BUSY_INSTALL_COPY: Record<
@@ -225,7 +232,7 @@ function sendToLiveRenderer(
 export function setupAutoUpdater(
   getMainWindows: () => readonly BrowserWindow[],
   options: SetupAutoUpdaterOptions = {},
-): void {
+): AutoUpdaterController {
   // Every main window mounts the update banner, so each one hears progress.
   const broadcast = (channel: RendererChannel, payload: unknown) => {
     for (const win of getMainWindows()) sendToLiveRenderer(win, channel, payload);
@@ -233,6 +240,7 @@ export function setupAutoUpdater(
   let downloadState: UpdaterDownloadState = { status: "idle" };
   const setDownloadState = (state: UpdaterDownloadState) => {
     downloadState = state;
+    options.onDownloadStateChange?.(state);
     broadcast("updater:download-state", state);
   };
   const reportDownloadFailure = (err: unknown) => {
@@ -456,13 +464,15 @@ export function setupAutoUpdater(
     return autoUpdater.downloadUpdate();
   });
 
-  ipcMain.handle("updater:install", async () => {
+  const installUpdate = async () => {
     if (!daemonGate) {
       autoUpdater.quitAndInstall(false, true);
       return;
     }
     await installWithDaemonGate(true);
-  });
+  };
+
+  ipcMain.handle("updater:install", installUpdate);
 
   ipcMain.handle(
     "updater:get-preferences",
@@ -500,7 +510,7 @@ export function setupAutoUpdater(
     },
   );
 
-  ipcMain.handle("updater:check", async (): Promise<ManualUpdateCheckResult> => {
+  const runManualUpdateCheck = async (): Promise<ManualUpdateCheckResult> => {
     try {
       const result = (await checkForUpdatesOnce()) as
         | { updateInfo: { version: string }; isUpdateAvailable?: boolean }
@@ -527,10 +537,18 @@ export function setupAutoUpdater(
         reason: classifyUpdaterError(err),
       };
     }
-  });
+  };
+
+  ipcMain.handle("updater:check", runManualUpdateCheck);
 
   // Initial check shortly after startup so we don't block boot, plus a
   // background poll for long-running sessions. Both are torn down when the
   // user disables automatic updates and re-armed when they turn them back on.
   scheduleBackgroundChecks();
+
+  return {
+    checkForUpdates: runManualUpdateCheck,
+    installUpdate,
+    getDownloadState: () => downloadState,
+  };
 }

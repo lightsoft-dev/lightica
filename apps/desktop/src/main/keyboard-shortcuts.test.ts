@@ -431,7 +431,7 @@ describe("handleAppShortcut — close tab (Cmd/Ctrl+W)", () => {
 });
 
 describe("handleAppShortcut — non-Latin input sources", () => {
-  // Korean 2-set types "ㄱ" on R, "ㅜ" on N and "ㅈ" on W.
+  // Korean 2-set types "ㄱ" on R, "ㅜ" on N, "ㅅ" on T and "ㅈ" on W.
   it("names a non-Latin letter by its physical key", () => {
     const wc = makeWc();
     expect(handleAppShortcut(key("ㅈ", { meta: true }, "KeyW"), wc, "darwin")).toBe(
@@ -444,6 +444,13 @@ describe("handleAppShortcut — non-Latin input sources", () => {
     expect(handleAppShortcut(key("ц", { control: true }, "KeyW"), wc, "win32")).toBe(
       "close-tab",
     );
+    // "ㅅ" is on T: Cmd+T and Cmd+Shift+T still open and reopen tabs.
+    expect(handleAppShortcut(key("ㅅ", { meta: true }, "KeyT"), wc, "darwin")).toBe(
+      "new-tab",
+    );
+    expect(
+      handleAppShortcut(key("ㅆ", { meta: true, shift: true }, "KeyT"), wc, "darwin"),
+    ).toBe("reopen-closed-tab");
   });
 
   it("keeps the logical key on Latin layouts", () => {
@@ -456,5 +463,41 @@ describe("handleAppShortcut — non-Latin input sources", () => {
     expect(handleAppShortcut(key("w", { meta: true }, "KeyZ"), wc, "darwin")).toBe(
       "close-tab",
     );
+  });
+});
+
+describe("handleAppShortcut — new tab & reopen closed tab", () => {
+  it('returns "new-tab" on Cmd+T (macOS) and Ctrl+T (Windows/Linux)', () => {
+    const wc = makeWc();
+    expect(handleAppShortcut(key("t", { meta: true }), wc, "darwin")).toBe("new-tab");
+    expect(handleAppShortcut(key("t", { control: true }), wc, "win32")).toBe("new-tab");
+    expect(handleAppShortcut(key("t", { control: true }), wc, "linux")).toBe("new-tab");
+  });
+
+  it('returns "reopen-closed-tab" on Cmd+Shift+T (macOS) and Ctrl+Shift+T (Windows/Linux)', () => {
+    const wc = makeWc();
+    expect(handleAppShortcut(key("T", { meta: true, shift: true }), wc, "darwin")).toBe(
+      "reopen-closed-tab",
+    );
+    expect(handleAppShortcut(key("T", { control: true, shift: true }), wc, "win32")).toBe(
+      "reopen-closed-tab",
+    );
+    expect(handleAppShortcut(key("T", { control: true, shift: true }), wc, "linux")).toBe(
+      "reopen-closed-tab",
+    );
+  });
+
+  it("swallows auto-repeat on Cmd/Ctrl+T and Cmd/Ctrl+Shift+T", () => {
+    const wc = makeWc();
+    expect(
+      handleAppShortcut({ ...key("t", { meta: true }), isAutoRepeat: true }, wc, "darwin"),
+    ).toBe(true);
+    expect(
+      handleAppShortcut(
+        { ...key("T", { meta: true, shift: true }), isAutoRepeat: true },
+        wc,
+        "darwin",
+      ),
+    ).toBe(true);
   });
 });

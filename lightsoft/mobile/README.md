@@ -12,10 +12,11 @@
 ```bash
 pnpm install
 cd apps/mobile
-pnpm ios:lightica:device:release   # USB로 연결한 iPhone에 Release 빌드 설치
+pnpm ios:lightica:device:release   # 연결된 iPhone에 Release 빌드 설치
 pnpm ios:lightica                  # 시뮬레이터, Debug (Metro 필요)
 ```
 
+- iPhone은 USB가 아니어도 됩니다. Xcode에 한 번 페어링했고 Mac과 같은 네트워크에 있으면 Wi-Fi로 설치됩니다. `xcrun devicectl list devices`에서 `available (paired)`로 보이는 기기가 대상이고, 여러 대면 `--device <이름 또는 UDID>`를 붙입니다.
 - 스크립트는 `apps/mobile/.env.lightica`를 읽습니다. 서버 주소(`EXPO_PUBLIC_API_URL`), 브랜드 스위치(`EXPO_PUBLIC_APP_BRAND=lightica`), 빠른 추가의 첫 기본값이 들어 있습니다.
 - 개인 설정은 `apps/mobile/.env.lightica.local`(git 제외)에 둡니다. 예: `EXPO_APPLE_TEAM_ID`(Apple ID가 여러 팀에 속할 때), `EXPO_BUNDLE_IDENTIFIER_PROD`(기본 번들 ID `dev.lightsoft.lightica.mobile`로 서명할 수 없을 때).
 - 서버 주소가 tailnet 주소라서 **iPhone에서 Tailscale이 켜져 있어야** 로그인과 빠른 추가가 됩니다.

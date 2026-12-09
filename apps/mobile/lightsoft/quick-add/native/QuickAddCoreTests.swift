@@ -170,6 +170,14 @@ struct Tests {
     }
     check(e == .rejected(status: 502, message: ""), "tolerates a non-JSON error body")
 
+    // Link to the new-issue screen.
+    check(
+      LighticaQuickAdd.newTaskURL(scheme: "dev.example.app", slug: "acme")?.absoluteString
+        == "dev.example.app://acme/new-issue?quick_add=1",
+      "links to the new-issue screen of the workspace")
+    check(LighticaQuickAdd.newTaskURL(scheme: "dev.example.app", slug: nil) == nil, "no link when signed out")
+    check(LighticaQuickAdd.newTaskURL(scheme: "dev.example.app", slug: "") == nil, "no link for an empty slug")
+
     if failures > 0 {
       print("\(failures) failed")
       exit(1)

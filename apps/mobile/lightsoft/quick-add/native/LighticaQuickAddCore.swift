@@ -76,6 +76,29 @@ enum LighticaQuickAdd {
     Locale.preferredLanguages.first?.hasPrefix("ko") ?? false
   }
 
+  /// Query parameter that tells the new-issue screen to start from the
+  /// quick-add defaults (`lightsoft/quick-add/draft-preset.ts`).
+  static let newTaskParam = "quick_add"
+
+  /// The link that opens the app's new-issue screen in the given workspace.
+  /// The scheme is the bundle identifier, which Expo registers for every build,
+  /// so the link cannot open another installed variant of the app. Nil without
+  /// a workspace (signed out): the app then just opens.
+  static func newTaskURL(scheme: String, slug: String?) -> URL? {
+    guard let slug, !slug.isEmpty else { return nil }
+    var components = URLComponents()
+    components.scheme = scheme
+    components.host = slug
+    components.path = "/new-issue"
+    components.queryItems = [URLQueryItem(name: newTaskParam, value: "1")]
+    return components.url
+  }
+
+  static func newTaskURL(read: LighticaSecretReader = LighticaQuickAdd.keychainValue) -> URL? {
+    guard let scheme = Bundle.main.bundleIdentifier else { return nil }
+    return newTaskURL(scheme: scheme, slug: (try? read(workspaceSlugKey)) ?? nil)
+  }
+
   /// expo-secure-store keeps each value as a generic password whose account is
   /// the key. Current versions use the first service; the bare one is where
   /// older versions wrote.

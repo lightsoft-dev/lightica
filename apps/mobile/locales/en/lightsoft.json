@@ -3,13 +3,13 @@
     "title": "Quick add",
     "subtitle": "Add tasks from Shortcuts",
     "defaults": "Defaults",
-    "defaults_description": "Applied to tasks added from Shortcuts in this workspace.",
+    "defaults_description": "Applied to tasks added from Shortcuts, Siri and Spotlight in this workspace.",
     "project": "Project",
     "status": "Status",
     "assignee": "Assignee",
     "shortcut": "Shortcuts",
     "step_open": "In the Shortcuts app, create a new shortcut.",
-    "step_action": "Add the \"Add Task\" action of this app.",
+    "step_action": "Add the \"Quick Add Task\" action of this app.",
     "step_title": "Set the title to \"Ask Each Time\", or pass in text from another action.",
     "step_run": "Run it from the Home Screen, the Action button, or Siri. The app stays closed."
   }

@@ -3,7 +3,7 @@
 `apps/mobile`(Expo, iOS)을 팀 서버에 붙여 빌드한 앱입니다(LIGH-834). upstream 앱에 두 가지를 더했습니다.
 
 - **Lightica 브랜드**: 앱 이름, 아이콘, 런치 화면, 로그인 화면 로고, 화면 문구의 제품 이름.
-- **빠른 추가**: 단축어 앱, Spotlight 검색, Siri에서 쓰는 **Add Task** 동작. 앱을 열지 않고 이슈를 만듭니다.
+- **빠른 추가**: 두 가지 동작입니다. **Add Task**는 기본값이 채워진 새 이슈 화면을 엽니다(Spotlight 검색, Siri, 단축어 앱 갤러리). **Quick Add Task**는 앱을 열지 않고 이슈를 만듭니다(단축어·자동화에서 제목을 넘길 때).
 
 스토어·TestFlight에는 올리지 않았습니다. 지금은 Mac에서 직접 빌드해 iPhone에 설치합니다.
 
@@ -49,10 +49,19 @@ assentd run --need LIGHTICA_CF_ACCESS --reason "Lightica iPhone 앱 빌드" -- s
 
 ## 빠른 추가 (단축어)
 
-1. 앱에 로그인하고 워크스페이스를 한 번 엽니다. 이때 기본값이 저장됩니다.
-2. 단축어 앱 → 새 단축어 → 동작 추가에서 **Lightica → Add Task**를 고릅니다. 단축어 앱 갤러리의 앱 단축어 목록과 Spotlight 검색("Lightica" 또는 "Add Task")에도 같은 동작이 나옵니다.
-3. "제목"을 **매번 묻기**로 두거나, 앞 단계(텍스트 받아쓰기, 공유 시트 입력 등)의 결과를 넣습니다. "내용"은 선택입니다.
-4. 홈 화면, 동작 버튼, 잠금 화면 위젯, Siri("Lightica에 할 일 추가")로 실행합니다. 결과로 이슈 번호(예: `LIGH-900`)를 돌려주므로 다음 동작에서 쓸 수 있습니다.
+먼저 앱에 로그인하고 워크스페이스를 한 번 엽니다. 이때 기본값이 저장됩니다.
+
+**Add Task (새 이슈 화면 열기)**
+
+- Spotlight에서 "Lightica" 또는 "Add Task"를 검색하거나, Siri에게 "Lightica에 할 일 추가"라고 말하거나, 단축어 앱 갤러리의 Lightica 항목을 누릅니다.
+- 앱이 열리고 새 이슈 화면이 뜹니다. 프로젝트·상태·담당자는 기본값으로 채워져 있고, 저장 전에 바꿀 수 있습니다.
+- 앱의 + 버튼으로 여는 새 이슈 화면은 지금처럼 빈 값에서 시작합니다. 기본값은 단축어로 열 때(`?quick_add=1`)만 채웁니다.
+
+**Quick Add Task (앱을 열지 않고 추가)**
+
+1. 단축어 앱 → 새 단축어 → 동작 추가에서 **Lightica → Quick Add Task**를 고릅니다.
+2. "제목"을 **매번 묻기**로 두거나, 앞 단계(텍스트 받아쓰기, 공유 시트 입력 등)의 결과를 넣습니다. "내용"은 선택입니다.
+3. 홈 화면, 동작 버튼, 잠금 화면 위젯으로 실행합니다. 결과로 이슈 번호(예: `LIGH-900`)를 돌려주므로 다음 동작에서 쓸 수 있습니다.
 
 기본값은 앱의 **Settings → Quick add**에서 바꿉니다. 프로젝트, 상태, 담당자(멤버·에이전트·스쿼드) 세 가지이고, 바꾼 값은 다음 실행부터 적용됩니다.
 
@@ -100,5 +109,7 @@ bash apps/mobile/lightsoft/quick-add/native/test.sh   # Swift 요청·오류 처
 ### 동작 이름과 Siri 문구의 언어
 
 동작 이름과 문구의 원문은 영어이고(`LighticaQuickAddIntent.swift`), 번역은 `apps/mobile/lightsoft/quick-add/native/<언어>.lproj/`에 둡니다. `AppShortcuts.strings`는 Siri·Spotlight 문구, `Localizable.strings`는 입력 항목 이름입니다. 언어를 추가하려면 폴더를 하나 더 만들면 됩니다.
+
+Spotlight·Siri·갤러리에 나오는 앱 단축어는 **Add Task** 하나입니다. 이 동작은 앱을 연 뒤 번들 ID를 스킴으로 쓰는 링크(`<번들 ID>://<워크스페이스>/new-issue?quick_add=1`)를 엽니다. 번들 ID 스킴은 Expo가 모든 빌드에 등록하므로 같은 기기에 설치된 다른 변형(Multica, Dev 빌드)이 링크를 가로채지 않습니다. 앱이 꺼져 있었어도 expo-linking이 이 링크를 보관했다가 라우터의 첫 경로로 넘깁니다.
 
 iOS는 기기 언어의 문구가 없으면 앱 단축어를 등록하지 않습니다. 그래서 한국어 기기에는 `ko.lproj/AppShortcuts.strings`가 꼭 있어야 합니다. 플러그인은 이 파일들을 언어별 파일이 아니라 지역화 리소스 하나(variant group)로 프로젝트에 넣습니다. `AppShortcuts.strings` 리소스가 둘 이상이면 Xcode가 문구 데이터 생성을 경고 없이 건너뜁니다. 빌드 뒤에는 앱 번들의 `Metadata.appintents/root.ssu.yaml`에 `locale: ko`가 있는지로 확인합니다.

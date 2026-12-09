@@ -27,23 +27,25 @@ pnpm ios:lightica                  # 시뮬레이터, Debug (Metro 필요)
 
 공개 주소(`lightsoft/access/README.md`의 Cloudflare Tunnel + Access)는 브라우저 로그인만 통과시키므로, 앱은 **Access 서비스 토큰**을 요청 헤더(`CF-Access-Client-Id`, `CF-Access-Client-Secret`)로 보내 통과합니다. 통과한 뒤에도 앱 로그인(이메일 코드)은 그대로 필요합니다. 서버·DB 변경은 없습니다.
 
-1. Cloudflare Zero Trust → Access → Service Auth에서 서비스 토큰을 만듭니다(예: `lightica-mobile`). Client Secret은 이때 한 번만 보입니다.
-2. Access 앱 "Lightica"에 정책을 하나 추가합니다: Action **Service Auth**, Include **Service Token** = 위 토큰. 기존 Allow 정책은 그대로 둡니다.
-3. 두 값을 금고에 넣고(`LIGHTICA_CF_ACCESS_ID`, `LIGHTICA_CF_ACCESS_SECRET`), 값이 환경변수로만 들어가게 빌드합니다. 파일에 적지 않습니다.
+현재 구성(2026-12-09): 서비스 토큰 `lightica-mobile`(만료 2027-12-09), Access 앱 "Lightica"의 정책 "Lightica 모바일 앱(서비스 토큰)"(Service Auth, 이 토큰만 포함). 기존 Allow 정책은 그대로입니다. 토큰 값은 금고의 `LIGHTICA_CF_ACCESS`에 `ID:SECRET` 한 줄로 들어 있습니다.
+
+새로 만들 때는 Zero Trust → Access → Service Auth에서 토큰을 만들고(Client Secret은 이때 한 번만 보입니다), Access 앱에 Action **Service Auth**, Include **Service Token** 정책을 추가한 뒤, 값을 금고에 넣습니다.
+
+빌드는 값이 환경변수로만 들어가게 합니다. 파일에 적지 않습니다.
 
 ```bash
 cd apps/mobile
-assentd run --need LIGHTICA_CF_ACCESS_ID,LIGHTICA_CF_ACCESS_SECRET --reason "Lightica iPhone 앱 빌드" -- sh -c '
+assentd run --need LIGHTICA_CF_ACCESS --reason "Lightica iPhone 앱 빌드" -- sh -c '
   EXPO_PUBLIC_API_URL=https://lightica.lightsoft.dev \
   EXPO_PUBLIC_WEB_URL=https://lightica.lightsoft.dev \
-  EXPO_PUBLIC_CF_ACCESS_CLIENT_ID="$LIGHTICA_CF_ACCESS_ID" \
-  EXPO_PUBLIC_CF_ACCESS_CLIENT_SECRET="$LIGHTICA_CF_ACCESS_SECRET" \
+  EXPO_PUBLIC_CF_ACCESS_CLIENT_ID="${LIGHTICA_CF_ACCESS%%:*}" \
+  EXPO_PUBLIC_CF_ACCESS_CLIENT_SECRET="${LIGHTICA_CF_ACCESS#*:}" \
   pnpm ios:lightica:device:release'
 ```
 
 - 셸에 이미 있는 값이 `.env.lightica`보다 우선하므로 주소도 이 명령에서 바뀝니다. 이 빌드는 tailnet 안팎 어디서나 같은 주소로 붙습니다.
 - 토큰은 앱 번들에 들어갑니다. 앱을 팀 밖에 배포하지 않는다는 전제이고, 새더라도 서버 로그인 화면까지만 열립니다. 의심되면 Cloudflare에서 토큰을 폐기하고 새 토큰으로 다시 빌드합니다. 토큰 만료일이 지나도 다시 빌드해야 합니다.
-- 헤더는 JS의 API 요청, WebSocket, 단축어 동작이 직접 붙입니다(`apps/mobile/lightsoft/edge-access.ts`). 이미지·첨부처럼 네이티브가 직접 받는 요청은 Access가 첫 응답에 주는 세션 쿠키로 통과하는 것을 전제로 하며, 실제 기기에서 확인이 필요합니다.
+- 헤더는 JS의 API 요청, WebSocket, 단축어 동작이 직접 붙입니다(`apps/mobile/lightsoft/edge-access.ts`). 이미지·첨부처럼 네이티브가 직접 받는 요청은 Access가 첫 응답에 주는 세션 쿠키(`CF_Authorization`)로 통과합니다. curl로는 쿠키만으로 통과하는 것을 확인했고, 앱 안의 이미지는 실제 기기에서 확인이 필요합니다.
 
 ## 빠른 추가 (단축어)
 

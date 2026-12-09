@@ -133,6 +133,14 @@ export default function SettingsPage() {
           title={t("notifications.title")}
           subtitle={t("account.notifications_subtitle")}
         />
+        <Separator />
+        {/* Lightsoft fork: defaults for the Shortcuts "Add task" action. */}
+        <NavRow
+          onPress={() => router.push(`/${currentSlug}/more/settings/quick-add`)}
+          chevronColor={mutedFg}
+          title={t("lightsoft:quick_add.title")}
+          subtitle={t("lightsoft:quick_add.subtitle")}
+        />
       </SectionGroup>
 
       <SectionGroup title={t("account.workspaces")}>

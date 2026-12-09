@@ -1,5 +1,6 @@
 import { createInstance, type i18n as I18nInstance } from "i18next";
 
+import { brandResources } from "@/lightsoft/brand";
 import { resources } from "./resources";
 import { DEFAULT_LOCALE } from "./types";
 
@@ -10,7 +11,7 @@ export const i18n: I18nInstance = createInstance();
 void i18n.init({
   defaultNS: "common",
   fallbackLng: DEFAULT_LOCALE,
-  resources,
+  resources: brandResources(resources),
   interpolation: { escapeValue: false },
   initAsync: false,
   react: { useSuspense: false },

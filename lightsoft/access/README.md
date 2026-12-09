@@ -72,7 +72,7 @@ tailnet 밖 사용자가 처음 보는 화면은 Cloudflare가 띄우는 Access 
 
 ## 제약
 
-- **브라우저 전용입니다.** CLI, 데몬, Lightica 데스크톱 앱, 모바일 앱은 Bearer 토큰으로 API를 부릅니다. Access 쿠키가 없으니 이 주소에서는 막힙니다. 이 클라이언트들은 tailnet 주소를 씁니다. Lightica가 브라우저로 로그인을 넘기는 흐름(`platform=desktop`)은 이 주소에서도 되지만, 앱 자체의 API 연결은 tailnet이 필요합니다.
+- **브라우저 전용입니다.** 예외는 iPhone 앱으로, Access 서비스 토큰을 넣어 빌드하면 이 주소로 붙습니다(`lightsoft/mobile/README.md` "tailnet 밖에서 쓰기", 정책 "Lightica 모바일 앱(서비스 토큰)"). 그 밖의 CLI, 데몬, Lightica 데스크톱 앱은 Bearer 토큰으로 API를 부릅니다. Access 쿠키가 없으니 이 주소에서는 막힙니다. 이 클라이언트들은 tailnet 주소를 씁니다. Lightica가 브라우저로 로그인을 넘기는 흐름(`platform=desktop`)은 이 주소에서도 되지만, 앱 자체의 API 연결은 tailnet이 필요합니다.
 - 업로드는 Cloudflare 무료 플랜 기준 요청당 100MB까지입니다.
 - 웹훅(GitHub 등)도 Access에 막힙니다. 지금도 tailnet 전용이라 달라지지 않습니다.
 - 이메일·초대 링크는 계속 운영 주소(`MULTICA_APP_URL`, :3443)로 나갑니다.

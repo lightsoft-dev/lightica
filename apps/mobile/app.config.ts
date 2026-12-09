@@ -1,4 +1,5 @@
 import type { ExpoConfig, ConfigContext } from "expo/config";
+import { withLightsoft } from "./lightsoft/app-config";
 
 /**
  * Dynamic Expo config — replaces app.json so we can read APP_ENV at runtime
@@ -14,7 +15,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const isProd = env === "production";
   const isStaging = env === "staging";
 
-  return {
+  // Lightsoft fork: quick-add plugin and the opt-in Lightica identity.
+  return withLightsoft({
     ...config,
     name: isProd
       ? "Multica"
@@ -95,5 +97,5 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ],
     ],
     extra: { APP_ENV: env },
-  };
+  });
 };

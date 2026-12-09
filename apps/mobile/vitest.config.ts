@@ -31,6 +31,7 @@ export default defineConfig({
       "app.config.test.ts",
       "lib/**/*.test.ts",
       "data/**/*.test.ts",
+      "lightsoft/**/*.test.ts",
       "components/issue/run-cancel-button.test.ts",
       "components/inbox/inbox-screen.test.ts",
       "components/issue/timeline-list.test.ts",

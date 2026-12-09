@@ -22,7 +22,7 @@ import {
   ScrollView,
   TextInput,
 } from "react-native";
-import { Stack, router } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
 import { SubmitIssueButton } from "@/components/issue/submit-issue-button";
 import { CreateFormAttributeRow } from "@/components/issue/create-form-attribute-row";
 import { MentionSuggestionBar } from "@/components/issue/mention-suggestion-bar";
@@ -32,6 +32,7 @@ import { useCreateIssue } from "@/data/mutations/issues";
 import { useNewIssueDraftStore } from "@/data/stores/new-issue-draft-store";
 import { useMentionInput } from "@/lib/use-mention-input";
 import { useT } from "@/lib/i18n";
+import { QUICK_ADD_PARAM, useQuickAddDraftPreset } from "@/lightsoft/quick-add/draft-preset";
 
 export default function NewIssueModal() {
   const { t } = useT("issues");
@@ -55,6 +56,9 @@ export default function NewIssueModal() {
       resetDraft();
     };
   }, [resetDraft]);
+  // Lightsoft fork (LIGH-834): opened by the "Add Task" shortcut.
+  const params = useLocalSearchParams<{ [QUICK_ADD_PARAM]?: string }>();
+  useQuickAddDraftPreset(params[QUICK_ADD_PARAM] === "1");
 
   const createIssue = useCreateIssue();
   const isSubmitting = createIssue.isPending;

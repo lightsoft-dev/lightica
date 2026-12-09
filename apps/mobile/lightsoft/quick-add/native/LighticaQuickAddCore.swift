@@ -1,0 +1,166 @@
+// Lightsoft fork (LIGH-834): creates an issue from the Shortcuts action without
+// starting the JS runtime. Foundation and Security only, so `test.sh` can
+// compile and run it on macOS; the App Intents surface is in
+// LighticaQuickAddIntent.swift.
+//
+// Everything is read from the Keychain items the app already writes through
+// expo-secure-store: the session token, the last open workspace, and the
+// defaults document described in ../config.ts.
+import Foundation
+import Security
+
+enum LighticaQuickAddError: Error, Equatable {
+  case signedOut
+  case locked
+  case noWorkspace
+  case notConfigured
+  case emptyTitle
+  case sessionExpired
+  case rejected(status: Int, message: String)
+  case unreachable(String)
+
+  var message: String {
+    switch self {
+    case .signedOut:
+      return "로그인되어 있지 않습니다. 앱을 열어 로그인해 주세요."
+    case .locked:
+      return "iPhone 잠금을 해제한 뒤 다시 실행해 주세요."
+    case .noWorkspace:
+      return "워크스페이스를 찾지 못했습니다. 앱을 한 번 열어 주세요."
+    case .notConfigured:
+      return "빠른 추가 설정이 없습니다. 앱을 한 번 열어 주세요."
+    case .emptyTitle:
+      return "제목이 비어 있습니다."
+    case .sessionExpired:
+      return "로그인이 만료되었습니다. 앱을 열어 다시 로그인해 주세요."
+    case .rejected(let status, let message):
+      return message.isEmpty ? "서버가 요청을 거부했습니다 (\(status))." : "추가하지 못했습니다: \(message)"
+    case .unreachable(let detail):
+      return "서버에 연결하지 못했습니다. \(detail)"
+    }
+  }
+}
+
+struct LighticaQuickAddDefaults: Decodable, Equatable {
+  var projectId: String?
+  var status: String?
+  var assigneeType: String?
+  var assigneeId: String?
+}
+
+struct LighticaQuickAddConfig: Decodable {
+  var apiUrl: String
+  var workspaces: [String: LighticaQuickAddDefaults]
+}
+
+struct LighticaCreatedIssue: Equatable {
+  var identifier: String
+  var title: String
+}
+
+/// Reads one stored value; nil when absent.
+typealias LighticaSecretReader = (String) throws -> String?
+
+enum LighticaQuickAdd {
+  static let tokenKey = "multica_token"
+  static let workspaceSlugKey = "multica_current_workspace_slug"
+  static let configKey = "lightica_quick_add"
+
+  /// expo-secure-store keeps each value as a generic password whose account is
+  /// the key. Current versions use the first service; the bare one is where
+  /// older versions wrote.
+  static let keychainServices = ["app:no-auth", "app"]
+
+  static func keychainValue(_ key: String) throws -> String? {
+    for service in keychainServices {
+      let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: service,
+        kSecAttrAccount as String: Data(key.utf8),
+        kSecMatchLimit as String: kSecMatchLimitOne,
+        kSecReturnData as String: true,
+      ]
+      var item: CFTypeRef?
+      let status = SecItemCopyMatching(query as CFDictionary, &item)
+      if status == errSecSuccess, let data = item as? Data {
+        return String(data: data, encoding: .utf8)
+      }
+      if status == errSecInteractionNotAllowed { throw LighticaQuickAddError.locked }
+    }
+    return nil
+  }
+
+  static func makeRequest(
+    title: String,
+    details: String?,
+    read: LighticaSecretReader
+  ) throws -> URLRequest {
+    let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmedTitle.isEmpty else { throw LighticaQuickAddError.emptyTitle }
+    guard let token = try read(tokenKey), !token.isEmpty else { throw LighticaQuickAddError.signedOut }
+    guard let slug = try read(workspaceSlugKey), !slug.isEmpty else {
+      throw LighticaQuickAddError.noWorkspace
+    }
+    guard
+      let json = try read(configKey),
+      let config = try? JSONDecoder().decode(LighticaQuickAddConfig.self, from: Data(json.utf8)),
+      let base = URL(string: config.apiUrl), base.scheme != nil
+    else { throw LighticaQuickAddError.notConfigured }
+
+    // A workspace the app has not seeded yet still gets a plain Todo issue.
+    let defaults = config.workspaces[slug] ?? LighticaQuickAddDefaults()
+    var body: [String: Any] = [
+      "title": trimmedTitle,
+      "status": defaults.status ?? "todo",
+    ]
+    if let details = details?.trimmingCharacters(in: .whitespacesAndNewlines), !details.isEmpty {
+      body["description"] = details
+    }
+    if let projectId = defaults.projectId { body["project_id"] = projectId }
+    if let type = defaults.assigneeType, let id = defaults.assigneeId {
+      body["assignee_type"] = type
+      body["assignee_id"] = id
+    }
+
+    var request = URLRequest(url: base.appendingPathComponent("api/issues"))
+    request.httpMethod = "POST"
+    request.timeoutInterval = 30
+    request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    request.setValue(slug, forHTTPHeaderField: "X-Workspace-Slug")
+    request.setValue("mobile", forHTTPHeaderField: "X-Client-Platform")
+    request.setValue("ios", forHTTPHeaderField: "X-Client-OS")
+    return request
+  }
+
+  static func parseResponse(status: Int, data: Data, title: String) throws -> LighticaCreatedIssue {
+    let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    if status == 401 { throw LighticaQuickAddError.sessionExpired }
+    guard (200..<300).contains(status) else {
+      throw LighticaQuickAddError.rejected(status: status, message: object?["error"] as? String ?? "")
+    }
+    return LighticaCreatedIssue(
+      identifier: object?["identifier"] as? String ?? "",
+      title: object?["title"] as? String ?? title
+    )
+  }
+
+  static func createIssue(
+    title: String,
+    details: String?,
+    session: URLSession = .shared,
+    read: LighticaSecretReader = LighticaQuickAdd.keychainValue
+  ) async throws -> LighticaCreatedIssue {
+    let request = try makeRequest(title: title, details: details, read: read)
+    let data: Data
+    let response: URLResponse
+    do {
+      (data, response) = try await session.data(for: request)
+    } catch {
+      throw LighticaQuickAddError.unreachable(error.localizedDescription)
+    }
+    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+    return try parseResponse(status: status, data: data, title: title)
+  }
+}

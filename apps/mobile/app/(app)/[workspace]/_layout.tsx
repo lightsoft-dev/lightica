@@ -18,6 +18,7 @@ import { useNewIssueDraftResetOnWorkspaceChange } from "@/data/stores/new-issue-
 import { useNewProjectDraftResetOnWorkspaceChange } from "@/data/stores/new-project-draft-store";
 import { useChatSessionPickerResetOnWorkspaceChange } from "@/data/stores/chat-session-picker-store";
 import { useT } from "@/lib/i18n";
+import { useQuickAddSeed } from "@/lightsoft/quick-add/use-quick-add-seed";
 
 /**
  * Shared Stack.Screen options for every iOS formSheet-presented sheet route.
@@ -120,6 +121,8 @@ export default function WorkspaceLayout() {
   useNewIssueDraftResetOnWorkspaceChange(matched?.id ?? null);
   useNewProjectDraftResetOnWorkspaceChange(matched?.id ?? null);
   useChatSessionPickerResetOnWorkspaceChange(matched?.id ?? null);
+  // Lightsoft fork: first-run defaults for the Shortcuts "Add task" action.
+  useQuickAddSeed(matched?.id ?? null, matched?.slug ?? null);
 
   // Wait for the workspaces list before deciding membership — otherwise a
   // valid deep link would briefly redirect away on cold start.
@@ -349,6 +352,35 @@ export default function WorkspaceLayout() {
               title: t("navigation:routes.notifications"),
               headerBackTitle: t("navigation:routes.settings"),
             }}
+        />
+        {/* Lightsoft fork: quick-add defaults and their pickers. The two
+            search pickers show the native header, which hosts the search bar. */}
+        <Stack.Screen
+          name="more/settings/quick-add"
+          options={{
+            title: t("lightsoft:quick_add.title"),
+            headerBackTitle: t("navigation:routes.settings"),
+          }}
+        />
+        <Stack.Screen
+          name="more/settings/quick-add-picker/project"
+          options={{
+            ...SHEET_OPTIONS,
+            headerShown: true,
+            title: t("navigation:routes.project"),
+          }}
+        />
+        <Stack.Screen
+          name="more/settings/quick-add-picker/status"
+          options={SHEET_OPTIONS}
+        />
+        <Stack.Screen
+          name="more/settings/quick-add-picker/assignee"
+          options={{
+            ...SHEET_OPTIONS,
+            headerShown: true,
+            title: t("navigation:routes.assignee"),
+          }}
         />
         <Stack.Screen
           name="new-issue"

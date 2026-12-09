@@ -85,3 +85,5 @@ __pycache__/
 perf-report/
 # The production example is a tracked template; `.env*` above would hide it.
 !apps/mobile/.env.production.example
+# Lightsoft fork: the Lightica build's env (server URL, brand, quick-add defaults).
+!apps/mobile/.env.lightica

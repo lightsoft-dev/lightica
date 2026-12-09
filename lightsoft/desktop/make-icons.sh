@@ -6,6 +6,8 @@
 # conflict; electron-builder.yml (`mac.icon`) and apps/web/features/lightsoft/brand.ts
 # point here. The web favicon (apps/web/public/assets/lightica/favicon.svg) is vector
 # and drawn by hand from the same mark as packages/ui/components/common/lightica-icon.tsx.
+# The iPhone app's icon and launch images go to apps/mobile/assets/lightica/
+# (apps/mobile/lightsoft/app-config.js points there).
 # macOS only: ImageMagick cuts and places the artwork, iconutil packs the .icns.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -63,3 +65,14 @@ plate 512 412 50
 bleed apple-touch-icon.png 180
 bleed icon-maskable-512.png 512
 echo "web icons written to $(cd "$web" && pwd)"
+
+# iPhone app (LIGH-834). The icon is opaque and full-bleed like apple-touch: iOS
+# masks it itself, and an alpha channel or a pre-rounded plate gives a ring. The
+# launch images are the bare mark, dark for the light screen and white for the
+# dark one, at 3x (120pt); lightsoft/launch-screen-plugin.js installs them.
+mobile="$here/../../apps/mobile/assets/lightica"
+mkdir -p "$mobile"
+web="$mobile" bleed icon.png 1024
+magick "$work/art-full.png" -resize 360x360 "PNG32:$mobile/splash.png"
+magick "$work/art-full.png" -resize 360x360 -channel RGB -negate +channel "PNG32:$mobile/splash-dark.png"
+echo "mobile icons written to $(cd "$mobile" && pwd)"

@@ -20,6 +20,10 @@ import { useChatSessionPickerResetOnWorkspaceChange } from "@/data/stores/chat-s
 import { useT } from "@/lib/i18n";
 import { useQuickAddSeed } from "@/lightsoft/quick-add/use-quick-add-seed";
 
+// A screen that throws inside a workspace shows Retry and a way back to the
+// inbox instead of taking down the whole app.
+export { WorkspaceErrorBoundary as ErrorBoundary } from "@/components/workspace-error-boundary";
+
 /**
  * Shared Stack.Screen options for every iOS formSheet-presented sheet route.
  *

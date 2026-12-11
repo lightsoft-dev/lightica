@@ -70,12 +70,12 @@ multica agent create --name "문자 비서" --runtime-id <Mac Studio Claude 런�
 3. **에이전트**: 위 명령으로 만들고 ID를 적어 둡니다. 중계 계정이 그 에이전트를 부를 수 있어야 합니다.
 4. **설정 파일**: `bash lightsoft/sms/install.sh`를 처음 실행하면 `~/.multica/sms/sms.env`(0600)를 만들고 멈춥니다. 워크스페이스·프로젝트·에이전트 ID, 우리 번호(`LIGHTSOFT_SMS_FROM`), webhook URL을 채우고 `LIGHTSOFT_SMS_PROVIDER=log`(발송 없음)로 둡니다. 시크릿은 파일에 직접 쓰지 않고 환경 변수로 넘깁니다.
    ```bash
-   # 시크릿 이름은 예시입니다. assentd에 넣은 실제 이름으로 바꿉니다.
-   assentd run --need SMS_RELAY_MULTICA_PAT,KOREAAITEL_API_KEY,KOREAAITEL_WEBHOOK_SECRET \
+   # assentd 이름은 LIGH-922에서 제안한 이름입니다. 실제로 넣은 이름이 다르면 바꿉니다.
+   assentd run --need SMS070_MULTICA_PAT,SMS070_API_KEY,SMS070_WEBHOOK_SECRET \
      --reason "LIGH-925 문자 중계 서버 설치" -- bash -c '
-       LIGHTSOFT_SMS_MULTICA_TOKEN="$SMS_RELAY_MULTICA_PAT" \
-       LIGHTSOFT_SMS_PROVIDER_API_KEY="$KOREAAITEL_API_KEY" \
-       LIGHTSOFT_SMS_WEBHOOK_SECRET="$KOREAAITEL_WEBHOOK_SECRET" \
+       LIGHTSOFT_SMS_MULTICA_TOKEN="$SMS070_MULTICA_PAT" \
+       LIGHTSOFT_SMS_PROVIDER_API_KEY="$SMS070_API_KEY" \
+       LIGHTSOFT_SMS_WEBHOOK_SECRET="$SMS070_WEBHOOK_SECRET" \
        bash lightsoft/sms/install.sh'
    ```
    install.sh는 이 세 변수(그리고 `LIGHTSOFT_SMS_WEBHOOK_SECRET_PREVIOUS`) 중 들어온 것을 값을 출력하지 않고 sms.env에 씁니다. 업체 키가 아직 없으면 PAT만 넘기면 됩니다(`log` 모드에서는 webhook 서명 키로 아무 임의 값이나 써도 됩니다). 설치 끝에 `lightsoft-sms check`가 빠진 설정을 알려 줍니다.
@@ -83,7 +83,7 @@ multica agent create --name "문자 비서" --runtime-id <Mac Studio Claude 런�
 6. **공개 경로**: Access 앱에 걸리지 않는 호스트명으로 `LIGHTICA_SMS_HOST=<호스트> bash lightsoft/sms/tunnel-install.sh`. 바깥에서 서명 없는 요청이 중계 서버에서 거절되는지(401/403), `/health`와 `/sms/health`가 404인지 확인하고, 아니면 터널을 내립니다.
 7. **업체 연결**: webhook을 등록합니다(계정 단위, API로만 가능).
    ```bash
-   assentd http --secret <업체 API 키 이름> --reason "LIGH-925 webhook 등록" -X POST \
+   assentd http --secret SMS070_API_KEY --reason "LIGH-925 webhook 등록" -X POST \
      -H 'Content-Type: application/json' \
      -d '{"url":"https://<호스트>/sms/webhook","events":["message.received"]}' \
      https://api.koreaaitel.com/v1/accounts/<AccountId>/webhooks

@@ -1,0 +1,13 @@
+# Cloudflare Tunnel for the SMS provider's webhook (LIGH-925).
+# Rendered by lightsoft/sms/tunnel-install.sh into ~/.cloudflared/lightica-sms.yml.
+# This hostname is public on purpose (the provider cannot pass Cloudflare
+# Access), so it carries exactly one path, which the relay protects with the
+# provider's signature. Everything else, Multica included, answers 404.
+tunnel: __TUNNEL_ID__
+credentials-file: __HOME__/.cloudflared/__TUNNEL_ID__.json
+
+ingress:
+  - hostname: __HOST__
+    path: ^/sms/webhook$
+    service: http://127.0.0.1:13600
+  - service: http_status:404

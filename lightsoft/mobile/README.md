@@ -1,9 +1,10 @@
 # Lightica iPhone 앱
 
-`apps/mobile`(Expo, iOS)을 팀 서버에 붙여 빌드한 앱입니다(LIGH-834). upstream 앱에 두 가지를 더했습니다.
+`apps/mobile`(Expo, iOS)을 팀 서버에 붙여 빌드한 앱입니다(LIGH-834). upstream 앱에 세 가지를 더했습니다.
 
 - **Lightica 브랜드**: 앱 이름, 아이콘, 런치 화면, 로그인 화면 로고, 화면 문구의 제품 이름.
 - **빠른 추가**: 두 가지 동작입니다. **Add Task**는 기본값이 채워진 새 이슈 화면을 엽니다(Spotlight 검색, Siri, 단축어 앱 갤러리). **Quick Add Task**는 앱을 열지 않고 이슈를 만듭니다(단축어·자동화에서 제목을 넘길 때).
+- **루틴 알림**: 정해 둔 시각에 매일 알림을 띄웁니다(LIGH-1222). 폰이 직접 예약하는 로컬 알림이라 서버·푸시 인증서·네트워크가 필요 없습니다.
 
 스토어·TestFlight에는 올리지 않았습니다. 지금은 Mac에서 직접 빌드해 iPhone에 설치합니다.
 
@@ -76,6 +77,26 @@ assentd run --need LIGHTICA_CF_ACCESS --reason "Lightica iPhone 앱 빌드" -- s
 - 로그인 세션은 앱을 열 때만 갱신됩니다. 앱을 오래 열지 않아 세션이 만료되면 "로그인이 만료되었습니다"가 나오고, 앱을 열어 다시 로그인하면 됩니다.
 - 동작 이름과 안내 문구는 한국어입니다. 앱 화면은 upstream이 지원하는 언어(영어·중국어)만 있습니다.
 
+## 루틴 알림 (매일 예약 알림)
+
+앱의 **Settings → Routine reminders**에서 이름과 시각을 넣어 알림을 만듭니다. 매일 그 시각에 iPhone 알림이 뜹니다. 목록의 스위치로 잠시 끄고, 행을 눌러 고치거나 지웁니다.
+
+- **처음 저장할 때** iOS가 알림 허용을 묻습니다. 거절했다면 화면 위에 안내와 "Open Settings" 버튼이 나오고, 설정 앱에서 켠 뒤 앱으로 돌아오면 저장해 둔 알림이 바로 예약됩니다.
+- **로컬 알림만 씁니다.** 서버 API·DB 변경, 푸시 인증서(APNs), 유료 서비스가 없습니다. 비행기 모드에서도 울립니다. 대신 이 폰에서만 울리고 다른 기기와 동기화되지 않습니다.
+- 목록은 기기(Keychain)에 저장되고, 예약은 그 목록에서 다시 만듭니다. 앱을 열 때와 앱이 다시 앞으로 올 때마다 이 기능이 만든 예약을 지우고 다시 겁니다. 그래서 백업 복원 등으로 iOS가 예약을 잃어도 앱을 한 번 열면 돌아옵니다. 다른 알림은 건드리지 않습니다(식별자 접두사 `lightica-routine:`).
+- 시각은 기기 시간대 기준입니다. 해외에 가면 그곳 시각으로 울립니다.
+- iOS는 앱당 대기 중인 로컬 알림을 64개까지만 보관하므로, 루틴은 30개까지만 만들 수 있게 막았습니다.
+- 요일 지정은 아직 없습니다(매일만). 앱이 열려 있을 때도 배너가 뜹니다.
+- 알림을 눌렀을 때는 앱만 열립니다.
+
+### 푸시 권한(entitlement)을 빼는 이유
+
+expo-notifications를 설치하면 prebuild가 iOS entitlements에 `aps-environment`를 자동으로 넣습니다. 로컬 알림에는 필요 없고, 이 값이 있으면 서명할 때 Push Notifications capability가 필요해집니다(무료 개인 팀은 서명 실패). 그래서 `apps/mobile/lightsoft/routine-reminders/plugin.js`가 이 값을 지웁니다. 나중에 서버 푸시를 붙일 때는 이 플러그인을 빼면 됩니다. 빌드 뒤 `ios/Lightica/Lightica.entitlements`가 빈 `<dict/>`인지로 확인합니다.
+
+### 새 네이티브 모듈
+
+expo-notifications는 네이티브 모듈이라, **이 기능이 들어간 빌드를 새로 설치해야** 알림이 동작합니다. JS만 바뀐 빌드와 달리 기존 앱에 코드만 덮어서는 안 됩니다. 버전은 SDK와 맞춘 `~57.0.22`이고, lockfile은 `57.0.22`로 고정했습니다. 더 높은 패치는 expo-constants를 한 벌 더 끌어와서(앱은 57.0.21) 네이티브 모듈이 두 벌이 됩니다. SDK를 올릴 때는 `pnpm exec expo install expo-notifications`로 함께 올립니다.
+
 ## 코드 위치
 
 | 내용 | 위치 |
@@ -89,9 +110,15 @@ assentd run --need LIGHTICA_CF_ACCESS --reason "Lightica iPhone 앱 빌드" -- s
 | 기본값 문서·저장·첫 기본값 | `apps/mobile/lightsoft/quick-add/{config,store,use-quick-add-seed}.ts` |
 | 단축어 동작(Swift)과 앱 타깃에 넣는 플러그인 | `apps/mobile/lightsoft/quick-add/native/`, `apps/mobile/lightsoft/quick-add/plugin.js` |
 | 설정 화면과 피커 | `apps/mobile/app/(app)/[workspace]/more/settings/quick-add.tsx`, `quick-add-picker/` |
+| 루틴 알림: 목록 문서·예약 계획(순수 함수) | `apps/mobile/lightsoft/routine-reminders/config.ts` |
+| 루틴 알림: 권한·예약·앞 화면 표시 | `apps/mobile/lightsoft/routine-reminders/scheduler.ts` |
+| 루틴 알림: 저장과 예약 반영(순서 보장) | `apps/mobile/lightsoft/routine-reminders/store.ts` |
+| 루틴 알림: 실행·복귀 때 다시 반영 | `apps/mobile/lightsoft/routine-reminders/use-routine-reminders.ts` |
+| 루틴 알림: 푸시 entitlement 제거 플러그인 | `apps/mobile/lightsoft/routine-reminders/plugin.js` |
+| 루틴 알림 화면(목록, 추가·편집 시트) | `apps/mobile/app/(app)/[workspace]/more/settings/routine-reminders.tsx`, `routine-reminder.tsx` |
 | 문구 | `apps/mobile/locales/*/lightsoft.json` |
 
-upstream 파일에는 연결 코드만 넣었습니다: `app.config.ts`, `app/(app)/[workspace]/_layout.tsx`, `more/settings.tsx`, `(auth)/login.tsx`, `(auth)/verify.tsx`, `lib/i18n/resources.ts`, `lib/i18n/singleton.ts`, `data/api.ts`, `data/realtime/ws-client.ts`, `vitest.config.ts`, `package.json`(스크립트), 루트 `.gitignore`. 릴리스 merge에서 충돌이 나면 이 지점부터 확인하세요.
+upstream 파일에는 연결 코드만 넣었습니다: `app.config.ts`, `app/(app)/[workspace]/_layout.tsx`, `more/settings.tsx`, `(auth)/login.tsx`, `(auth)/verify.tsx`, `lib/i18n/resources.ts`, `lib/i18n/singleton.ts`, `data/api.ts`, `data/realtime/ws-client.ts`, `vitest.config.ts`, `package.json`(스크립트, `expo-notifications` 의존성), 루트 `.gitignore`, `pnpm-lock.yaml`. 릴리스 merge에서 충돌이 나면 이 지점부터 확인하세요.
 
 Swift 동작은 JS 없이 실행되므로 앱이 expo-secure-store로 쓴 Keychain 항목(토큰, 현재 워크스페이스, 기본값 문서)을 직접 읽습니다. 키 이름과 저장 형식이 어긋나면 `apps/mobile/lightsoft/quick-add/config.test.ts`가 실패합니다. expo-secure-store를 올린 뒤 이 테스트가 깨지면 `LighticaQuickAddCore.swift`의 `keychainServices`를 맞춥니다.
 

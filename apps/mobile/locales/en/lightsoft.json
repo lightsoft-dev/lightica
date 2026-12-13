@@ -12,5 +12,26 @@
     "step_action": "Add the \"Quick Add Task\" action of this app.",
     "step_title": "Set the title to \"Ask Each Time\", or pass in text from another action.",
     "step_run": "Run it from the Home Screen, the Action button, or Siri. The app stays closed."
+  },
+  "routines": {
+    "title": "Routine reminders",
+    "subtitle": "Daily reminders on this phone",
+    "list": "Reminders",
+    "list_description": "Each reminder alerts you every day at its time. They are scheduled on this phone and work without a connection.",
+    "empty": "No reminders yet.",
+    "add": "Add reminder",
+    "limit": "You can add up to {{count}} reminders.",
+    "new": "New reminder",
+    "edit": "Edit reminder",
+    "name": "Name",
+    "name_placeholder": "e.g. Stretch",
+    "time": "Time",
+    "delete": "Delete reminder",
+    "delete_confirm": "Delete \"{{title}}\"?",
+    "permission_undetermined": "Allow notifications so reminders can alert you.",
+    "permission_allow": "Allow notifications",
+    "permission_denied": "Notifications are off for this app. Turn them on in the Settings app to get reminders.",
+    "open_settings": "Open Settings",
+    "save_failed": "Could not save the reminder."
   }
 }

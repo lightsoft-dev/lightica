@@ -19,6 +19,7 @@ import { useNewProjectDraftResetOnWorkspaceChange } from "@/data/stores/new-proj
 import { useChatSessionPickerResetOnWorkspaceChange } from "@/data/stores/chat-session-picker-store";
 import { useT } from "@/lib/i18n";
 import { useQuickAddSeed } from "@/lightsoft/quick-add/use-quick-add-seed";
+import { useRoutineReminders } from "@/lightsoft/routine-reminders/use-routine-reminders";
 
 // A screen that throws inside a workspace shows Retry and a way back to the
 // inbox instead of taking down the whole app.
@@ -127,6 +128,8 @@ export default function WorkspaceLayout() {
   useChatSessionPickerResetOnWorkspaceChange(matched?.id ?? null);
   // Lightsoft fork: first-run defaults for the Shortcuts "Add task" action.
   useQuickAddSeed(matched?.id ?? null, matched?.slug ?? null);
+  // Lightsoft fork: daily routine reminders (local notifications).
+  useRoutineReminders();
 
   // Wait for the workspaces list before deciding membership — otherwise a
   // valid deep link would briefly redirect away on cold start.
@@ -366,6 +369,14 @@ export default function WorkspaceLayout() {
             headerBackTitle: t("navigation:routes.settings"),
           }}
         />
+        <Stack.Screen
+          name="more/settings/routine-reminders"
+          options={{
+            title: t("lightsoft:routines.title"),
+            headerBackTitle: t("navigation:routes.settings"),
+          }}
+        />
+        <Stack.Screen name="more/settings/routine-reminder" options={SHEET_OPTIONS} />
         <Stack.Screen
           name="more/settings/quick-add-picker/project"
           options={{

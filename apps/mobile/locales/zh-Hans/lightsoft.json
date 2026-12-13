@@ -12,5 +12,26 @@
     "step_action": "添加本 App 的“Quick Add Task”操作。",
     "step_title": "将标题设为“每次均询问”，或传入其他操作的文本。",
     "step_run": "从主屏幕、操作按钮或 Siri 运行，无需打开 App。"
+  },
+  "routines": {
+    "title": "日常提醒",
+    "subtitle": "在此手机上每天提醒",
+    "list": "提醒",
+    "list_description": "每个提醒每天在设定时间通知你。提醒由此手机安排，无需联网。",
+    "empty": "还没有提醒。",
+    "add": "添加提醒",
+    "limit": "最多可添加 {{count}} 个提醒。",
+    "new": "新建提醒",
+    "edit": "编辑提醒",
+    "name": "名称",
+    "name_placeholder": "例如：拉伸",
+    "time": "时间",
+    "delete": "删除提醒",
+    "delete_confirm": "删除“{{title}}”？",
+    "permission_undetermined": "允许通知后，提醒才能通知你。",
+    "permission_allow": "允许通知",
+    "permission_denied": "此 App 的通知已关闭。请在“设置”App 中开启以接收提醒。",
+    "open_settings": "打开设置",
+    "save_failed": "无法保存提醒。"
   }
 }

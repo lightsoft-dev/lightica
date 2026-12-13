@@ -551,7 +551,10 @@ func (h *Handler) CreateProject(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "invalid visibility: must be one of workspace, private")
 			return
 		}
-		if !h.requireHumanProjectAccessActor(w, r, workspaceID) {
+		// Lightsoft fork (LIGH-1372): in place of requireHumanProjectAccessActor,
+		// an agent run its owner started may create the project for that owner
+		// alone. See lightsoft_agent_private_project.go.
+		if userID, ok = h.lightsoftPrivateProjectCreator(w, r, workspaceID, userID, req.MemberIDs, leadType, leadID); !ok {
 			return
 		}
 		ids, ok := parseProjectMemberIDs(w, req.MemberIDs, "member_ids")

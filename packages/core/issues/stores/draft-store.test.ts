@@ -109,6 +109,26 @@ describe("issue draft store — last assignee", () => {
     setCurrentWorkspace(null, null);
   });
 
+  it("persists no project for an untouched batch continuation but keeps an edited one's", async () => {
+    setCurrentWorkspace("batch-project", "ws_batch_project");
+    await flush();
+    await flush();
+
+    const storedProject = () =>
+      JSON.parse(localStorage.getItem("multica_issue_draft:batch-project") ?? "{}").state.draft.shared
+        .projectId;
+
+    const store = useIssueDraftStore.getState();
+    store.setShared({ projectId: "project-1" });
+    store.beginBatchContinuation();
+    expect(storedProject()).toBeUndefined();
+
+    // Once the next issue is started, the batch project is part of it.
+    useIssueDraftStore.getState().setManual({ title: "Unfinished next issue" });
+    expect(storedProject()).toBe("project-1");
+    setCurrentWorkspace(null, null);
+  });
+
   it("persists an explicitly selected status on a fresh create before any title is typed", async () => {
     setCurrentWorkspace("status-only", "ws_status");
     await flush();
@@ -357,7 +377,7 @@ describe("issue draft store — keep-open batch continuation", () => {
     setCurrentWorkspace(null, null);
   });
 
-  it("ends an untouched continuation by normalizing only its inherited status", () => {
+  it("ends an untouched continuation by normalizing only its inherited status and project", () => {
     beginContinuation();
     useIssueDraftStore.getState().endBatchContinuation();
 
@@ -368,6 +388,36 @@ describe("issue draft store — keep-open batch continuation", () => {
     expect(state.draft.manual.assigneeId).toBe("alice");
     expect(state.draft.shared.priority).toBe("none");
     expect(state.batchContinuationBaseline).toBeUndefined();
+  });
+
+  it("drops a project the batch inherited when an untouched continuation ends", () => {
+    const store = useIssueDraftStore.getState();
+    // The keep-open reset carries the submitted project into the next issue.
+    store.setManual({ status: "in_progress", assigneeType: "member", assigneeId: "alice" });
+    store.setShared({ projectId: "project-1" });
+    useIssueDraftStore.getState().beginBatchContinuation();
+    expect(useIssueDraftStore.getState().hasDraft()).toBe(false);
+
+    useIssueDraftStore.getState().endBatchContinuation();
+
+    // A project is never carried into the next fresh create session.
+    const state = useIssueDraftStore.getState();
+    expect(state.draft.shared.projectId).toBeUndefined();
+    expect(state.draft.manual.status).toBe("todo");
+    expect(state.draft.manual.assigneeId).toBe("alice");
+  });
+
+  it("keeps the inherited project of an edited continuation", () => {
+    const store = useIssueDraftStore.getState();
+    store.setShared({ projectId: "project-1" });
+    useIssueDraftStore.getState().beginBatchContinuation();
+    useIssueDraftStore.getState().setShared({ priority: "high" });
+
+    useIssueDraftStore.getState().endBatchContinuation();
+
+    const state = useIssueDraftStore.getState();
+    expect(state.draft.shared.projectId).toBe("project-1");
+    expect(state.draft.shared.priority).toBe("high");
   });
 
   it("keeps an edited continuation as it is, inherited status included", () => {

@@ -738,8 +738,8 @@ describe("CreateIssueModal", () => {
     // Mirrors the store's close-time cleanup: nothing to end without a live
     // continuation snapshot (a source-context close restored the ordinary
     // draft), a continuation whose manual form is still what the reset wrote
-    // loses only the status the batch inherited, and one the user actually
-    // edited closes as it is — inherited status included. The agent slot and
+    // loses only the status and project the batch inherited, and one the user
+    // actually edited closes as it is — inherited status included. The agent slot and
     // `activeMode` stay out of the comparison: a mode switch is not an edit.
     mockEndBatchContinuation.mockImplementation(() => {
       const baseline = mockDraftStore.batchContinuationBaseline;
@@ -751,6 +751,7 @@ describe("CreateIssueModal", () => {
       if (unchanged) {
         mockDraftStore.draft = {
           ...draft,
+          shared: { ...draft.shared, projectId: undefined },
           manual: { ...draft.manual, status: "todo" },
         };
       }
@@ -1144,7 +1145,7 @@ describe("CreateIssueModal", () => {
     });
   });
 
-  it("keeps status, assignee, parent, and stage for the next issue in a batch", async () => {
+  it("keeps status, assignee, project, parent, and stage for the next issue in a batch", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     mockQuickCreateStore.keepOpen = true;
@@ -1152,7 +1153,7 @@ describe("CreateIssueModal", () => {
     mockDraftStore.draft.manual.assigneeId = "alice";
 
     const modal = renderModal(<CreateIssueModal onClose={onClose} data={{
-      parent_issue_id: "parent-1", status: "in_progress", stage: 2,
+      parent_issue_id: "parent-1", status: "in_progress", stage: 2, project_id: "proj-1",
     }} />);
 
     await user.type(screen.getByPlaceholderText("Issue title"), "First follow-up issue");
@@ -1172,7 +1173,7 @@ describe("CreateIssueModal", () => {
         attachment_ids: undefined,
         parent_issue_id: "parent-1",
         stage: 2,
-        project_id: undefined,
+        project_id: "proj-1",
       });
     });
 
@@ -1191,10 +1192,11 @@ describe("CreateIssueModal", () => {
     });
     expect(mockSetShared).toHaveBeenCalledWith({
       priority: "none",
-      projectId: undefined,
+      projectId: "proj-1",
       dueDate: null,
       attachments: [],
     });
+    expect(screen.getByTestId("project-picker")).toHaveAttribute("data-project-id", "proj-1");
 
     await user.type(screen.getByPlaceholderText("Issue title"), "Second follow-up issue");
     await user.click(screen.getByRole("button", { name: "Create issue" }));
@@ -1206,20 +1208,22 @@ describe("CreateIssueModal", () => {
       assignee_id: "alice",
       parent_issue_id: "parent-1",
       stage: 2,
+      project_id: "proj-1",
     }));
 
     // An untouched continuation is not a draft: closing it drops the batch
-    // defaults so the next fresh create starts from todo again.
+    // defaults so the next fresh create starts from todo with no project.
     const endsAfterSubmit = mockEndBatchContinuation.mock.calls.length;
     modal.unmount();
     expect(mockEndBatchContinuation).toHaveBeenCalledTimes(endsAfterSubmit + 1);
     expect(mockDraftStore.draft.manual.status).toBe("todo");
+    expect(mockDraftStore.draft.shared.projectId).toBeUndefined();
     renderModal(<CreateIssueModal onClose={vi.fn()} />);
     await user.type(screen.getByPlaceholderText("Issue title"), "Fresh issue");
     await user.click(screen.getByRole("button", { name: "Create issue" }));
     await waitFor(() => expect(mockCreateIssue).toHaveBeenCalledTimes(3));
     expect(mockCreateIssue).toHaveBeenNthCalledWith(3, expect.objectContaining({
-      status: "todo", parent_issue_id: undefined, stage: undefined,
+      status: "todo", parent_issue_id: undefined, stage: undefined, project_id: undefined,
     }));
   });
 

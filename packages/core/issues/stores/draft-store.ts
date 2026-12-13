@@ -108,10 +108,10 @@ interface IssueDraftStore {
   /** In-memory only. Snapshot of the draft a successful "Create another"
    *  create reset into the next issue of the batch. Compared by value over the
    *  manual form's fields, so an untouched continuation — which merely
-   *  inherits the submitted status/assignee, and may be rewritten by a mode
-   *  switch — is not recoverable content, while any field the user actually
-   *  changed is. Never persisted: untouched continuations reload as todo;
-   *  genuinely edited drafts retain their selections. */
+   *  inherits the submitted status/assignee/project, and may be rewritten by
+   *  a mode switch — is not recoverable content, while any field the user
+   *  actually changed is. Never persisted: untouched continuations reload as
+   *  todo with no project; genuinely edited drafts retain their selections. */
   batchContinuationBaseline?: IssueCreateDraft;
   // Last assignee picked at submit time. Persisted across drafts so the
   // create-issue modal can prefill the picker with the user's most recent
@@ -256,10 +256,22 @@ function hasInheritedStatus(
   );
 }
 
+// What an untouched continuation drops when it stops being one: the status
+// and project the batch inherited, so the next fresh dialog starts from todo
+// with no project (a project is never carried into a new create session —
+// see quick-create-store, MUL-5862). The assignee follows `lastAssignee*`.
+function withoutInheritedBatchFields(draft: IssueCreateDraft): IssueCreateDraft {
+  return {
+    ...draft,
+    shared: { ...draft.shared, projectId: undefined },
+    manual: { ...draft.manual, status: "todo" },
+  };
+}
+
 // Whether the draft holds anything worth recovering: explicit content, or a
 // change away from the untouched keep-open continuation it started from. A
-// batch continuation inherits the submitted status and assignee, so those
-// inherited values only count once the user changes them — otherwise an
+// batch continuation inherits the submitted status, assignee, and project, so
+// those inherited values only count once the user changes them — otherwise an
 // unedited continuation would keep the inherited status alive (and persist it).
 function hasRecoverableIntent(
   draft: IssueCreateDraft,
@@ -293,10 +305,11 @@ export const useIssueDraftStore = create<IssueDraftStore>()(
           const baseline = s.batchContinuationBaseline;
           // Outer layout cleanup may already have restored the ordinary draft.
           if (!baseline) return s;
-          // Genuine manual edits remain an unfinished draft, including status.
+          // Genuine manual edits remain an unfinished draft, including status
+          // and project.
           return {
             draft: hasInheritedStatus(s.draft, baseline)
-              ? { ...s.draft, manual: { ...s.draft.manual, status: "todo" } }
+              ? withoutInheritedBatchFields(s.draft)
               : s.draft,
             batchContinuationBaseline: undefined,
           };
@@ -358,9 +371,7 @@ export const useIssueDraftStore = create<IssueDraftStore>()(
           state.isolatedDraftBackup === undefined &&
           hasInheritedStatus(state.draft, state.batchContinuationBaseline);
         return {
-          draft: inheritedStatus
-            ? { ...draft, manual: { ...draft.manual, status: "todo" as const } }
-            : draft,
+          draft: inheritedStatus ? withoutInheritedBatchFields(draft) : draft,
           lastAssigneeType: state.lastAssigneeType,
           lastAssigneeId: state.lastAssigneeId,
         };

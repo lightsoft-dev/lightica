@@ -432,10 +432,11 @@ export function ManualCreatePanel({
     setCustomPropertyPickerId(null);
     setPropertyErrorId(null);
     setUnavailablePropertyRemoved(false);
-    setProjectId(undefined);
     setChildIssues([]);
-    // Keep status and assignee in this batch. Parent and stage stay in local
-    // state, while other manual and shared fields reset for the next issue.
+    // Keep status, assignee, and project in this batch. Parent and stage stay
+    // in local state, while other manual and shared fields reset for the next
+    // issue. The project is written back because it may have come only from
+    // the opener's `data`, so the draft matches what the form shows.
     setManual({
       title: "",
       description: "",
@@ -448,7 +449,7 @@ export function ManualCreatePanel({
     });
     setShared({
       priority: "none",
-      projectId: undefined,
+      projectId,
       dueDate: null,
       attachments: [],
     });

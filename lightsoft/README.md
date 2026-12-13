@@ -77,6 +77,12 @@ make web-dev    # http://localhost:13100, API는 운영 127.0.0.1:8080
 - 코드는 `packages/core/shortcuts/definitions.ts`의 `eventKey` 한 곳입니다. 글자를 직접 비교하던 곳(첨부 미리보기 `G`/`I`, 산출물 개요 `G`, 피커의 `Ctrl+N/J/P/K`)은 `shortcutFromEvent(e)?.key`로 바꿨습니다. 릴리스 merge에서 충돌이 나면 이 파일들부터 확인하세요.
 - 데스크톱 앱 고정 단축키(`⌘W` 탭 닫기, `⌘R` 새로고침 차단, `⇧⌘N` 새 창)도 같은 규칙입니다(`apps/desktop/src/main/keyboard-shortcuts.ts`의 `letterKey`). 고치기 전에는 한글 상태의 `⌘W`가 기본 메뉴의 창 닫기로 넘어갔습니다. 숫자·기호 고정 단축키(`⌘1`~`⌘9`, 줌, `⌘,`)는 한글 배열도 같은 글자를 내므로 그대로입니다.
 
+### '하나 더 만들기'에서 프로젝트 유지 (LIGH-1159)
+
+- 수동 이슈 생성 모달에서 **하나 더 만들기**를 켜고 이슈를 만들면, 다음 이슈에도 직전 프로젝트가 선택된 채로 남습니다. upstream은 상태·담당자만 남기고 프로젝트는 비웁니다. 에이전트로 만들기 모달은 원래 프로젝트가 남습니다. 설정의 **태스크 생성 시 표시할 필드**는 필드를 보일지만 정하고, 유지 여부를 바꾸는 설정은 없습니다.
+- 다음 이슈를 손대지 않고 모달을 닫으면 프로젝트도 상태처럼 비웁니다. 그래서 나중에 새로 여는 모달로 넘어가지 않습니다(upstream MUL-5862 원칙). 제목·필드를 바꾼 뒤 닫으면 미완성 초안이라 프로젝트도 함께 남습니다.
+- 코드는 `packages/views/modals/create-issue.tsx`의 `resetForNextIssue`와 `packages/core/issues/stores/draft-store.ts`의 `withoutInheritedBatchFields` 두 곳입니다. 릴리스 merge에서 충돌이 나면 이 두 곳부터 확인하세요.
+
 ## 포크 backend (운영)
 
 운영 backend 컨테이너(`multica-backend-1`)는 이 브랜치로 빌드한 이미지 `localhost/lightsoft/multica-backend`를 씁니다(LIGH-190). 운영 웹(:3443), DB, Tailscale 설정은 upstream 그대로입니다. 포크 backend는 upstream API에 팀 기능만 더한 것이라, 운영 웹과 모바일도 지금처럼 동작합니다.

@@ -77,6 +77,15 @@ make web-dev    # http://localhost:13100, API는 운영 127.0.0.1:8080
 - 코드는 `packages/core/shortcuts/definitions.ts`의 `eventKey` 한 곳입니다. 글자를 직접 비교하던 곳(첨부 미리보기 `G`/`I`, 산출물 개요 `G`, 피커의 `Ctrl+N/J/P/K`)은 `shortcutFromEvent(e)?.key`로 바꿨습니다. 릴리스 merge에서 충돌이 나면 이 파일들부터 확인하세요.
 - 데스크톱 앱 고정 단축키(`⌘W` 탭 닫기, `⌘R` 새로고침 차단, `⇧⌘N` 새 창)도 같은 규칙입니다(`apps/desktop/src/main/keyboard-shortcuts.ts`의 `letterKey`). 고치기 전에는 한글 상태의 `⌘W`가 기본 메뉴의 창 닫기로 넘어갔습니다. 숫자·기호 고정 단축키(`⌘1`~`⌘9`, 줌, `⌘,`)는 한글 배열도 같은 글자를 내므로 그대로입니다.
 
+### 에이전트가 주인을 위해 비공개 프로젝트 만들기 (LIGH-1372)
+
+- **이유**: 업무 자동화로 에이전트가 비공개 프로젝트를 많이 만들어야 합니다. upstream은 에이전트가 프로젝트 접근 권한을 바꾸는 요청을 모두 403(`agents cannot change project access`)으로 막습니다. 포크는 **생성 한 가지만** 좁게 엽니다. 다른 멤버가 남의 에이전트를 불러 비공개 프로젝트를 만들거나, 누가 시켰든 에이전트가 접근 권한을 바꾸는 일은 계속 막힙니다.
+- **허용 조건**(모두 만족): ① 살아 있는 에이전트 태스크 실행이고 `originator_user_id`가 기록돼 있다. `accountable_user_id`는 보지 않는다(사람이 승인하지 않은 실행에 감사용으로만 붙는 값). ② originator가 에이전트 주인이다. ③ originator가 워크스페이스 멤버이고 게스트가 아니다. 유료 기능·게스트 검사는 사람 경로와 같이 originator 기준으로 돈다. ④ `member_ids`는 비었거나 originator만 있다. ⑤ 리드는 없거나 originator다.
+- **결과**: 멤버는 originator 한 명이고 접근 관리자도 originator입니다. 런타임 주인은 멤버가 되지 않습니다. `project.creator_type/creator_id`에는 에이전트가, `project_member.added_by`에는 originator가 남습니다. 서버 로그에 `lightsoft: agent run creates a private project for its owner`(agent_id, task_id, originator_id)가 남습니다.
+- **계속 막힘**: 공개 범위 변경, 멤버 추가·제거, 비공개 프로젝트 리드 변경(`requireHumanProjectAccessActor` 그대로).
+- **originator 기록 방식**: 배정은 배정한 사람, 멤버 댓글(구독 반응 포함)은 댓글 쓴 사람, 채팅은 메시지 보낸 사람이 originator입니다. 에이전트 댓글·하위 이슈로 이어진 실행은 앞 실행의 originator를 복사합니다. `multica issue wakeup`은 만든 실행의 originator를 이어받습니다. 오토파일럿 일정·웹훅 실행은 트리거를 만든 사람이 originator입니다. 그래서 주인이 직접 만든 오토파일럿도 허용됩니다. 사람을 찾지 못한 실행(`owner_fallback`, `rule_owner`, `unattributed`)은 originator가 비어 있어 거절됩니다. 행위자가 없는 시스템 wakeup은 이슈를 만든 사람으로 기록되는 upstream 규칙을 그대로 따릅니다.
+- **코드 위치**: `server/internal/handler/lightsoft_agent_private_project.go`(규칙 전부), 테스트 `lightsoft_agent_private_project_test.go`. upstream 파일은 `project.go`의 `CreateProject`에서 `requireHumanProjectAccessActor` 호출 한 줄을 `lightsoftPrivateProjectCreator` 호출로 바꿨습니다. 릴리스 merge에서 충돌이 나면 이 지점만 확인하세요. upstream 문서(`apps/docs`)의 "Agents cannot change any project's access" 문구는 merge 충돌을 줄이려고 그대로 둡니다.
+
 ## 포크 backend (운영)
 
 운영 backend 컨테이너(`multica-backend-1`)는 이 브랜치로 빌드한 이미지 `localhost/lightsoft/multica-backend`를 씁니다(LIGH-190). 운영 웹(:3443), DB, Tailscale 설정은 upstream 그대로입니다. 포크 backend는 upstream API에 팀 기능만 더한 것이라, 운영 웹과 모바일도 지금처럼 동작합니다.

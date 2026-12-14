@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useReducedMotion } from "@multica/core/appearance";
 import { ArrowDownToLine, RefreshCw, X } from "@multica/ui/icons";
@@ -32,31 +32,31 @@ export function UpdateNotification() {
   const prefersReducedMotion = useReducedMotion();
   const [state, setState] = useState<UpdateState>({ status: "idle" });
   const [dismissed, setDismissed] = useState(false);
-  const shownState = useRef<string | null>(null);
-
-  useEffect(() => {
-    const cleanup = window.updater.onUpdateDownloaded((info) => {
-      setState({ status: "ready", version: info.version });
-      setDismissed(false);
-    });
-    return cleanup;
-  }, []);
 
   useEffect(() => {
     let mounted = true;
-    // Checks repeat hourly; only a newer version brings a dismissed banner back.
+    // Main sends both events for a completed download. An hourly recheck
+    // of the same build must not reopen a dismissed banner.
+    let shownState: string | null = null;
     const show = (next: UpdateState | null) => {
       if (!next || next.status === "idle" || !mounted) return;
       const key = `${next.status}:${next.version}`;
-      if (shownState.current === key) return;
-      shownState.current = key;
+      if (shownState === key) return;
+      shownState = key;
       setState(next);
       setDismissed(false);
     };
+    const unsubscribeDownloaded = window.updater.onUpdateDownloaded((info) =>
+      show({ status: "ready", version: info.version }),
+    );
     const unsubscribe = window.updater.onDownloadState((download) => show(bannerState(download)));
-    void window.updater.getDownloadState().then((download) => show(bannerState(download))).catch(() => {});
+    void window.updater.getDownloadState().then((download) => {
+      // A live event can arrive before the startup snapshot resolves.
+      if (shownState === null) show(bannerState(download));
+    }).catch(() => {});
     return () => {
       mounted = false;
+      unsubscribeDownloaded();
       unsubscribe();
     };
   }, []);
@@ -73,7 +73,7 @@ export function UpdateNotification() {
             duration: prefersReducedMotion ? 0 : UI_MOTION_DURATION.standard,
             ease: UI_EASE_OUT,
           }}
-          className="fixed bottom-4 right-4 z-50 w-80 rounded-lg border border-border bg-background p-4 shadow-lg"
+          className="fixed bottom-4 right-4 z-50 w-80 rounded-lg border border-border bg-background p-4 shadow-floating"
         >
           <button
             type="button"

@@ -44,6 +44,7 @@ tailnet 밖에서도 팀 클라이언트를 브라우저로 쓰게 하는 구성
 4. **터널**: `LIGHTICA_HOST=lightica.lightsoft.dev bash lightsoft/access/install.sh`
    - 첫 실행에서 이름 있는 터널 `lightica`와 DNS 레코드를 만들고, `~/.cloudflared/lightica.yml`과 launchd `dev.lightsoft.lightica-tunnel`을 둡니다. 기존 songtest·crawler 터널과는 별도 프로세스입니다.
    - 실행이 끝나면 바깥에서 `https://<주소>/health`를 불러 Access가 막는지 확인합니다. 200이 오면, 즉 Access 없이 origin이 열려 있으면 터널을 바로 내리고 실패합니다.
+   - Claude 커스텀 커넥터가 켜져 있으면(아래 "Claude 커스텀 커넥터" 현재 구성) 다시 실행할 때 `LIGHTICA_MCP_HOST=lightica-mcp.lightsoft.dev`도 같이 줍니다. 빼면 터널 설정에서 MCP 호스트가 빠져 커넥터가 404로 끊깁니다.
 5. **확인**: tailnet을 끈 기기(휴대폰 LTE 등)에서 주소를 엽니다. Access 로그인 → 자동으로 Multica 로그인 → 이슈 목록, 실시간 갱신, 첨부 업로드를 확인합니다.
 
 ## Access 로그인 화면
@@ -83,6 +84,8 @@ Claude (Anthropic 서버) ──▶ lightica-mcp.lightsoft.dev   (Access 없음,
 - MCP 호스트의 모든 MCP 호출은 OAuth 액세스 토큰(`moa_`)이나 MCP 전용 PAT(`mul_`, `mcp:*` 범위)가 있어야 합니다. 토큰 없이는 401입니다. 일반 REST API(`/api/issues` 등)와 WebSocket은 이 호스트에서 열리지 않습니다.
 - 권한은 동의 화면에서 고릅니다: **읽기 전용**(`mcp:read`, 도구 8개) 또는 **읽기·쓰기**(`mcp:write` 추가, 이슈 생성·수정, 댓글, 문서 작성·수정). 승인한 Lightica 계정의 권한과 비공개 프로젝트 ACL이 그대로 적용됩니다. 범위를 더 좁히려면 Claude 전용 Lightica 계정을 초대해 필요한 프로젝트만 주고, 그 계정으로 승인합니다.
 - 연결 해제와 30일 호출 로그: Lightica 설정 → Multica MCP. MCP로 단 댓글에는 `via MCP` 배지가 붙습니다.
+
+현재 구성(2026-12-14, LIGH-1420): 켜져 있습니다. 운영 backend `0.15.0-20261214.2`(`919a44df`)부터 `LIGHTSOFT_MCP_PUBLIC_URL=https://lightica-mcp.lightsoft.dev`, `LIGHTSOFT_MCP_APP_URL=https://lightica.lightsoft.dev`이고, 터널 `lightica`가 `lightica-mcp.lightsoft.dev`도 받습니다. 이 호스트를 덮는 Access 앱과 WAF 규칙은 없습니다. 커넥터 URL은 `https://lightica-mcp.lightsoft.dev/w/lightsoft/mcp`입니다. 터널을 다시 설치할 때는 아래 4단계 명령처럼 `LIGHTICA_MCP_HOST`를 꼭 같이 줍니다.
 
 코드: `server/internal/lightsoftmcp/external_host.go`(호스트 판단), `server/internal/middleware/lightsoft_mcp_external.go`(401 응답의 메타데이터 주소). upstream 파일에는 연결 코드만 넣었습니다: `mcpoauth/service.go`(`PublicOrigin`, `WebAppOrigin`, `Config.External`), `router.go`. 두 호스트 중 하나로 들어온 요청만 바깥 주소를 쓰고, tailnet(:3443/:3444)과 localhost 요청은 upstream 그대로(`MULTICA_PUBLIC_URL`, `MULTICA_APP_URL`)입니다.
 

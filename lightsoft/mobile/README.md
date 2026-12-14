@@ -1,9 +1,10 @@
 # Lightica iPhone 앱
 
-`apps/mobile`(Expo, iOS)을 팀 서버에 붙여 빌드한 앱입니다(LIGH-834). upstream 앱에 두 가지를 더했습니다.
+`apps/mobile`(Expo, iOS)을 팀 서버에 붙여 빌드한 앱입니다(LIGH-834). upstream 앱에 다음을 더했습니다.
 
 - **Lightica 브랜드**: 앱 이름, 아이콘, 런치 화면, 로그인 화면 로고, 화면 문구의 제품 이름.
 - **빠른 추가**: 두 가지 동작입니다. **Add Task**는 기본값이 채워진 새 이슈 화면을 엽니다(Spotlight 검색, Siri, 단축어 앱 갤러리). **Quick Add Task**는 앱을 열지 않고 이슈를 만듭니다(단축어·자동화에서 제목을 넘길 때).
+- **할 일 추가 위젯**(LIGH-1482): 홈 화면·잠금 화면 위젯. 누르면 Add Task와 같은 새 이슈 화면이 키보드가 올라온 채로 열립니다.
 
 스토어·TestFlight에는 올리지 않았습니다. 지금은 Mac에서 직접 빌드해 iPhone에 설치합니다.
 
@@ -76,6 +77,22 @@ assentd run --need LIGHTICA_CF_ACCESS --reason "Lightica iPhone 앱 빌드" -- s
 - 로그인 세션은 앱을 열 때만 갱신됩니다. 앱을 오래 열지 않아 세션이 만료되면 "로그인이 만료되었습니다"가 나오고, 앱을 열어 다시 로그인하면 됩니다.
 - 동작 이름과 안내 문구는 한국어입니다. 앱 화면은 upstream이 지원하는 언어(영어·중국어)만 있습니다.
 
+## 홈 화면 위젯 (할 일 추가)
+
+Lightica 빌드에는 **할 일 추가** 위젯이 들어 있습니다(LIGH-1482). 위젯을 누르면 앱이 열리고 **Add Task**와 같은 새 이슈 화면이 뜹니다. 제목 칸에 커서가 있고 키보드가 올라온 상태이며, 프로젝트·상태·담당자는 Settings → Quick add의 기본값으로 채워집니다. 저장한 뒤의 동작도 Add Task와 같습니다.
+
+- **홈 화면(작게)**: 홈 화면을 길게 누름 → 왼쪽 위 **편집** → **위젯 추가** → "Lightica" 검색 → **할 일 추가** → **위젯 추가**.
+- **잠금 화면(원형·직사각형)**: 잠금 화면을 길게 누름 → **사용자화** → 잠금 화면 → 위젯 칸 → Lightica.
+- 위젯 안에서 바로 글자를 입력할 수는 없습니다. iOS 위젯은 버튼과 토글만 지원합니다.
+
+### 동작 방식
+
+- 위젯은 앱과 다른 프로세스에서 돌아서 앱의 Keychain(현재 워크스페이스)을 읽지 못합니다. 그래서 위젯은 워크스페이스 없이 `<번들 ID>://new-task`를 열고, 앱이 `app/+native-intent.ts`(→ `lightsoft/widget/link.ts`)에서 이 링크를 마지막으로 연 워크스페이스의 `/<워크스페이스>/new-issue?quick_add=1`로 바꿉니다. Add Task가 여는 링크와 같습니다. 로그인하지 않았거나 고른 워크스페이스가 없으면 첫 화면(로그인·워크스페이스 선택)이 열립니다.
+- 앱이 꺼져 있다가 링크로 켜지면, upstream의 `app/(app)/_layout.tsx`는 저장된 세션을 복원하는 동안 로그인 화면으로 보내 링크를 버렸습니다. 세션 복원이 끝날 때까지 기다리게 고쳤습니다(위젯과 Add Task 모두 해당).
+- 위젯 확장은 `lightsoft/widget/plugin.js`가 prebuild 때마다 `ios/LighticaWidget/`에 다시 쓰고, Xcode 타깃은 처음 한 번만 추가합니다. 기존 `ios/`가 있어도 `scripts/ios-run.sh`의 prebuild로 붙습니다. **Lightica 빌드에만** 붙고 upstream Multica 빌드에는 붙지 않습니다.
+- 위젯의 번들 ID는 `<앱 번들 ID>.widget`(예: `dev.lightsoft.lightica.mobile.widget`)입니다. 기기에 설치할 때 자동 서명이 이 ID도 등록합니다. 무료 Apple ID는 7일에 앱 ID 10개까지라 하나를 더 씁니다.
+- 위젯 문구는 `apps/mobile/lightsoft/widget/native/ko.lproj/Localizable.strings`에서 번역합니다. 앱의 `ko.lproj/Localizable.strings`(단축어)와 경로가 겹치지 않도록 프로젝트 루트 기준으로 참조합니다(`plugin.js` 머리말).
+
 ## 코드 위치
 
 | 내용 | 위치 |
@@ -89,9 +106,11 @@ assentd run --need LIGHTICA_CF_ACCESS --reason "Lightica iPhone 앱 빌드" -- s
 | 기본값 문서·저장·첫 기본값 | `apps/mobile/lightsoft/quick-add/{config,store,use-quick-add-seed}.ts` |
 | 단축어 동작(Swift)과 앱 타깃에 넣는 플러그인 | `apps/mobile/lightsoft/quick-add/native/`, `apps/mobile/lightsoft/quick-add/plugin.js` |
 | 설정 화면과 피커 | `apps/mobile/app/(app)/[workspace]/more/settings/quick-add.tsx`, `quick-add-picker/` |
+| 홈 화면·잠금 화면 위젯(Swift), 확장 타깃을 넣는 플러그인 | `apps/mobile/lightsoft/widget/native/`, `apps/mobile/lightsoft/widget/plugin.js` |
+| 위젯 링크를 새 이슈 화면으로 바꾸기 | `apps/mobile/lightsoft/widget/link.ts`, `apps/mobile/app/+native-intent.ts` |
 | 문구 | `apps/mobile/locales/*/lightsoft.json` |
 
-upstream 파일에는 연결 코드만 넣었습니다: `app.config.ts`, `app/(app)/[workspace]/_layout.tsx`, `more/settings.tsx`, `(auth)/login.tsx`, `(auth)/verify.tsx`, `lib/i18n/resources.ts`, `lib/i18n/singleton.ts`, `data/api.ts`, `data/realtime/ws-client.ts`, `vitest.config.ts`, `package.json`(스크립트), 루트 `.gitignore`. 릴리스 merge에서 충돌이 나면 이 지점부터 확인하세요.
+upstream 파일에는 연결 코드만 넣었습니다: `app.config.ts`, `app/(app)/_layout.tsx`(세션 복원 대기), `app/(app)/[workspace]/_layout.tsx`, `more/settings.tsx`, `(auth)/login.tsx`, `(auth)/verify.tsx`, `lib/i18n/resources.ts`, `lib/i18n/singleton.ts`, `data/api.ts`, `data/realtime/ws-client.ts`, `vitest.config.ts`, `package.json`(스크립트), 루트 `.gitignore`. 릴리스 merge에서 충돌이 나면 이 지점부터 확인하세요.
 
 Swift 동작은 JS 없이 실행되므로 앱이 expo-secure-store로 쓴 Keychain 항목(토큰, 현재 워크스페이스, 기본값 문서)을 직접 읽습니다. 키 이름과 저장 형식이 어긋나면 `apps/mobile/lightsoft/quick-add/config.test.ts`가 실패합니다. expo-secure-store를 올린 뒤 이 테스트가 깨지면 `LighticaQuickAddCore.swift`의 `keychainServices`를 맞춥니다.
 

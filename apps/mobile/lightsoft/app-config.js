@@ -5,7 +5,8 @@
  * - The quick-add config plugin (the Shortcuts action) is always applied.
  * - The Lightica identity (name, icon, bundle id) is applied only when
  *   EXPO_PUBLIC_APP_BRAND=lightica; see `lightsoft/brand.ts`. The launch
- *   screen is branded by `lightsoft/launch-screen-plugin.js`.
+ *   screen is branded by `lightsoft/launch-screen-plugin.js`, and the "Add
+ *   Task" widget (`lightsoft/widget/plugin.js`) is part of that build only.
  *
  * Plain CommonJS: Expo's config loader compiles `app.config.ts` itself but
  * not the TypeScript files it imports. Types are in `app-config.d.ts`.
@@ -41,7 +42,11 @@ function withLightsoft(config) {
     slug: "lightica-mobile",
     icon: "./assets/lightica/icon.png",
     ios: { ...withQuickAdd.ios, bundleIdentifier: variant.id },
-    plugins: [...withQuickAdd.plugins, "./lightsoft/launch-screen-plugin.js"],
+    plugins: [
+      ...withQuickAdd.plugins,
+      "./lightsoft/launch-screen-plugin.js",
+      "./lightsoft/widget/plugin.js",
+    ],
   };
 }
 

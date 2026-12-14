@@ -24,4 +24,5 @@ ingress:
     service: http_status:404
   - hostname: __HOST__
     service: http://127.0.0.1:13000
+# __MCP_INGRESS__ (replaced by install.sh; see mcp-ingress.yml.fragment)
   - service: http_status:404

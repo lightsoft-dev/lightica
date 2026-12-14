@@ -43,6 +43,7 @@ import (
 	"github.com/multica-ai/multica/server/internal/integrations/telegram"
 	"github.com/multica-ai/multica/server/internal/integrations/wecom"
 	"github.com/multica-ai/multica/server/internal/integrations/weixin"
+	"github.com/multica-ai/multica/server/internal/lightsoftmcp"
 	"github.com/multica-ai/multica/server/internal/mcpoauth"
 	obsmetrics "github.com/multica-ai/multica/server/internal/metrics"
 	"github.com/multica-ai/multica/server/internal/middleware"
@@ -1892,11 +1893,20 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 	// (mul_) — never cookies or mat_ task tokens — and dispatches solely to the
 	// curated internal domain router below with X-Actor-Source: mcp stamped server-side.
 	mcpPublicURL := strings.TrimRight(strings.TrimSpace(os.Getenv("MULTICA_PUBLIC_URL")), "/")
+	// Lightsoft fork: external MCP host for Claude custom connectors (lightsoft/access/README.md).
+	lightsoftMCPExternal, lsErr := lightsoftmcp.FromEnv()
+	if lsErr != nil {
+		slog.Error("lightsoft: external MCP host disabled", "error", lsErr)
+		lightsoftMCPExternal = nil
+	} else if lightsoftMCPExternal != nil {
+		slog.Info("lightsoft: external MCP host enabled", "public_url", lightsoftMCPExternal.PublicURL(), "app_url", lightsoftMCPExternal.AppURL())
+	}
 	mcpOAuthService := mcpoauth.New(mcpoauth.Config{
 		Queries:      queries,
 		Pool:         pool,
 		AppURL:       appURLFromEnv(),
 		PublicAPIURL: mcpPublicURL,
+		External:     lightsoftMCPExternal,
 	})
 	mcpOAuthDCRRL := middleware.RateLimit(rdb, envPositiveInt("RATE_LIMIT_MCP_OAUTH_DCR", 20), time.Hour, trustedProxies)
 	r.Group(func(r chi.Router) {
@@ -1925,7 +1935,7 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 	})
 	r.Group(func(r chi.Router) {
 		r.Use(mcpoauth.PublicCORS)
-		r.Use(middleware.MCPAuthWithPublicURL(queries, patCache, mcpPublicURL))
+		r.Use(middleware.LightsoftMCPAuth(queries, patCache, mcpPublicURL, lightsoftMCPExternal))
 		r.Use(middleware.MCPRateLimit(rdb, envPositiveInt("RATE_LIMIT_PUBLIC_MCP", 120), time.Minute))
 		r.Handle("/mcp", mcpService)
 		r.Handle("/w/{slug}/mcp", mcpService)

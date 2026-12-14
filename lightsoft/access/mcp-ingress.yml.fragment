@@ -1,0 +1,17 @@
+  # Claude custom connector host (LIGHTICA_MCP_HOST). Only the public MCP
+  # gateway and its OAuth 2.1 machine endpoints reach the backend; everything
+  # else on this host is 404. This host is NOT behind Cloudflare Access:
+  # Claude calls it from Anthropic's servers, and each call carries an OAuth
+  # access token (moa_) that the backend checks. The consent page stays on
+  # __HOST__ behind Access. See README.md "Claude 커스텀 커넥터".
+  - hostname: __MCP_HOST__
+    path: ^/(api/)?(w/[^/]+/)?mcp/?$
+    service: http://127.0.0.1:8080
+  - hostname: __MCP_HOST__
+    path: ^/\.well-known/(oauth-protected-resource|oauth-authorization-server|openid-configuration)(/|$)
+    service: http://127.0.0.1:8080
+  - hostname: __MCP_HOST__
+    path: ^/oauth/(authorize|register|token|revoke)$
+    service: http://127.0.0.1:8080
+  - hostname: __MCP_HOST__
+    service: http_status:404

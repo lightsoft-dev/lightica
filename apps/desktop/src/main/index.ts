@@ -116,6 +116,7 @@ import {
 import {
   LIGHTICA_APP_ID,
   LIGHTICA_APP_NAME,
+  LIGHTICA_NOTIFY_WHILE_FOCUSED,
   LIGHTICA_PROTOCOL,
 } from "../shared/lightica";
 import {
@@ -1251,7 +1252,9 @@ if (!gotTheLock) {
 
       const payload = parseNativeNotificationPayload(value);
       if (!payload || !Notification.isSupported()) return;
-      const anyWindowFocused = BrowserWindow.getAllWindows().some(windowForeground);
+      const anyWindowFocused =
+        !LIGHTICA_NOTIFY_WHILE_FOCUSED &&
+        BrowserWindow.getAllWindows().some(windowForeground);
       if (!notificationGate.shouldShow(payload.itemId, anyWindowFocused)) {
         return;
       }

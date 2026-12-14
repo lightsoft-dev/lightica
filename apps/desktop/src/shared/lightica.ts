@@ -41,6 +41,12 @@ export const LIGHTICA_BUNDLED_CLI_ONLY: boolean = true;
 export const LIGHTICA_CLI_MISSING_MESSAGE =
   "Lightica에 들어 있는 CLI를 실행할 수 없습니다. 릴리스 페이지에서 Lightica를 다시 설치하세요.";
 
+// Inbox and chat alerts reach macOS even while a Lightica window is in front
+// (LIGH-1483). Upstream drops the banner whenever any app window is focused;
+// the team wants it whether or not they are looking at the app. Typed as
+// boolean so upstream's focus check stays compiled.
+export const LIGHTICA_NOTIFY_WHILE_FOCUSED: boolean = true;
+
 // latest-mac.yml key that release.sh adds: the code-signing team ID of the
 // published build. Squirrel.Mac only installs a bundle signed by the running
 // app's own Developer ID team, so the app installs an update itself only when

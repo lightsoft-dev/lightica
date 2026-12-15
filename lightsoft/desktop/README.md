@@ -182,6 +182,20 @@ Lightica는 multica-ai 릴리스로 바뀌지 않습니다. 업데이트는 팀 
   - `apps/web/app/{layout,manifest}.ts(x)`, `apps/web/app/favicon.ico/route.ts`(Lightica 아이콘 경로)
   - 팀 기능 경로: `apps/desktop/src/renderer/src/routes.tsx`의 `secrets`(시크릿 매니저, `lightsoft/secrets/README.md`), `limits`(구독 한도, `lightsoft/usage/README.md`)
 
+## 알림 (인박스·채팅)
+
+Lightica는 앱 창을 보고 있을 때도 macOS 배너를 띄웁니다(LIGH-1483). upstream은 앱 창 중 하나라도 포커스가 있으면 배너를 띄우지 않는데, 팀은 앱을 보고 있을 때도 받기로 했습니다. 설정 값은 `apps/desktop/src/shared/lightica.ts`의 `LIGHTICA_NOTIFY_WHILE_FOCUSED`이고, 쓰는 곳은 `apps/desktop/src/main/index.ts`의 `notification:show` 처리 한 곳입니다. Electron 44는 앱이 앞에 있어도 배너를 보여 줍니다(`willPresentNotification`이 배너·목록·소리를 돌려줌).
+
+그 밖에는 upstream과 같습니다.
+
+- 앱이 켜져 있어야 옵니다. 서버 푸시가 없어서 앱을 종료하면 알림이 오지 않습니다.
+- 이슈 상태가 진행 중(`in_progress`)으로 바뀐 알림은 인박스에만 남고 배너는 생략합니다.
+- 워크스페이스 설정에서 시스템 알림을 끄거나 이슈를 스누즈하면 배너가 뜨지 않습니다.
+- 같은 알림은 창이 여러 개여도 한 번만 띄웁니다(`notification-gate.ts`).
+- macOS 설정 → 알림 → Lightica에서 알림을 끄거나 집중 모드를 켜면 macOS가 배너를 막습니다.
+
+업데이트 알림("Lightica 업데이트 준비됨")은 이와 별개입니다. 창 안 배너로 보이니 창을 보고 있지 않을 때만 시스템 알림을 띄웁니다([앱 안 업데이트](#앱-안-업데이트)).
+
 ## 공식 Multica 앱과 같이 쓸 때
 
 설치·설정·딥링크는 겹치지 않습니다. 다만 두 앱이 각자 로컬 데몬을 띄우므로, 둘 다 같은 워크스페이스에 로그인하면 이 맥이 런타임 두 개로 등록됩니다. 한 앱에서만 데몬을 켜 두세요.

@@ -26,6 +26,13 @@ describe("Lightsoft Expo config", () => {
     expect(config.name).toBe("Multica");
     expect(config.ios?.bundleIdentifier).toBe("ai.multica.mobile");
     expect(config.plugins).toContain("./lightsoft/quick-add/plugin.js");
+    // The widget is a second bundle id to sign; upstream's build stays without it.
+    expect(config.plugins).not.toContain("./lightsoft/widget/plugin.js");
+  });
+
+  it("adds the Add Task widget to the Lightica build", () => {
+    const config = configFor({ APP_ENV: "production", EXPO_PUBLIC_APP_BRAND: "lightica" });
+    expect(config.plugins).toContain("./lightsoft/widget/plugin.js");
   });
 
   it.each([

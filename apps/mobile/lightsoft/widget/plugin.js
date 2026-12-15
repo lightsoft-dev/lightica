@@ -24,6 +24,7 @@ const { withXcodeProject } = require("expo/config-plugins");
 const TARGET = "LighticaWidget";
 const NATIVE = path.join(__dirname, "native");
 const SOURCE = "LighticaWidget.swift";
+const INTENT = "LighticaControlIntent.swift";
 const STRINGS = "Localizable.strings";
 const MARK = path.join(__dirname, "..", "..", "assets", "lightica", "splash.png");
 
@@ -71,7 +72,9 @@ function infoPlist({ displayName, scheme, version, build }) {
 function writeFiles(dir, plist) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  fs.copyFileSync(path.join(NATIVE, SOURCE), path.join(dir, SOURCE));
+  for (const file of [SOURCE, INTENT]) {
+    fs.copyFileSync(path.join(NATIVE, file), path.join(dir, file));
+  }
   fs.writeFileSync(path.join(dir, "Info.plist"), infoPlist(plist));
   for (const lproj of languages()) {
     fs.mkdirSync(path.join(dir, lproj), { recursive: true });
@@ -239,6 +242,25 @@ function addWidgetTarget(project, { app, bundleId }) {
   return { uuid, target };
 }
 
+// The control is rendered in the extension, but iOS must also find its
+// OpenIntent in the app. Repair existing widget targets on prebuild, too.
+function addControlIntent(project, app, widget) {
+  const group = project.pbxGroupByName(TARGET);
+  let ref = group.children.find(({ comment }) => comment === INTENT)?.value;
+  if (!ref) {
+    ref = addFileReference(project, { filePath: INTENT, type: "sourcecode.swift" });
+    group.children.push({ value: ref, comment: INTENT });
+  }
+  const files = project.pbxBuildFileSection();
+  for (const { uuid: target } of [app, widget]) {
+    const sources = project.pbxSourcesBuildPhaseObj(target);
+    if (sources.files.some(({ value }) => files[value].fileRef === ref)) continue;
+    const file = { uuid: project.generateUuid(), fileRef: ref, basename: INTENT, group: "Sources", target };
+    project.addToPbxBuildFileSection(file);
+    project.addToPbxSourcesBuildPhase(file);
+  }
+}
+
 function applySettings(project, widget, { app, bundleId, teamId }) {
   const appSettings = configurations(project, app.target)[0].buildSettings;
   for (const config of configurations(project, widget.target)) {
@@ -256,11 +278,12 @@ function applySettings(project, widget, { app, bundleId, teamId }) {
       PRODUCT_BUNDLE_IDENTIFIER: quote(bundleId),
       PRODUCT_NAME: quote("$(TARGET_NAME)"),
       SKIP_INSTALL: "YES",
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: quote(debug ? "DEBUG LIGHTICA_WIDGET" : "LIGHTICA_WIDGET"),
       SWIFT_EMIT_LOC_STRINGS: "YES",
       SWIFT_VERSION: "5.0",
       TARGETED_DEVICE_FAMILY: appSettings.TARGETED_DEVICE_FAMILY,
       ...(debug
-        ? { SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG", SWIFT_OPTIMIZATION_LEVEL: quote("-Onone") }
+        ? { SWIFT_OPTIMIZATION_LEVEL: quote("-Onone") }
         : { SWIFT_COMPILATION_MODE: "wholemodule", SWIFT_OPTIMIZATION_LEVEL: quote("-O") }),
     });
     if (teamId) settings.DEVELOPMENT_TEAM = teamId;
@@ -286,6 +309,7 @@ module.exports = function withLighticaWidget(config) {
     const app = findTarget(project, projectName);
     if (!app) throw new Error(`withLighticaWidget: app target ${projectName} not found`);
     const widget = findTarget(project, TARGET) ?? addWidgetTarget(project, { app, bundleId });
+    addControlIntent(project, app, widget);
     applySettings(project, widget, { app, bundleId, teamId: cfg.ios?.appleTeamId });
     return cfg;
   });

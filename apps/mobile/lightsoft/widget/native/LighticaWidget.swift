@@ -12,21 +12,9 @@
 // scheme keeps another installed variant of the app from taking the link.
 //
 // Source strings are English; ko.lproj translates them.
+import AppIntents
 import SwiftUI
 import WidgetKit
-
-enum LighticaWidgetLink {
-  static let path = "new-task"
-
-  /// ../plugin.js writes the app's bundle identifier into this extension's
-  /// Info.plist; Expo registers it as a URL scheme for every build.
-  static var newTask: URL? {
-    guard let scheme = Bundle.main.object(forInfoDictionaryKey: "LighticaAppURLScheme") as? String,
-      !scheme.isEmpty
-    else { return nil }
-    return URL(string: "\(scheme)://\(path)")
-  }
-}
 
 struct LighticaAddTaskEntry: TimelineEntry {
   let date: Date
@@ -126,7 +114,6 @@ extension View {
   }
 }
 
-@main
 struct LighticaAddTaskWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "LighticaAddTask", provider: LighticaAddTaskProvider()) { _ in
@@ -135,5 +122,28 @@ struct LighticaAddTaskWidget: Widget {
     .configurationDisplayName("Add Task")
     .description("Opens a new task, ready to type.")
     .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular])
+  }
+}
+
+@available(iOS 18.0, *)
+struct LighticaAddTaskControl: ControlWidget {
+  var body: some ControlWidgetConfiguration {
+    StaticControlConfiguration(kind: "LighticaAddTaskControl") {
+      ControlWidgetButton(action: LighticaControlIntent()) {
+        Label("Add Task", systemImage: "plus.circle")
+      }
+    }
+    .displayName("Add Task")
+    .description("Opens a new task, ready to type.")
+  }
+}
+
+@main
+struct LighticaWidgets: WidgetBundle {
+  var body: some Widget {
+    LighticaAddTaskWidget()
+    if #available(iOS 18.0, *) {
+      LighticaAddTaskControl()
+    }
   }
 }

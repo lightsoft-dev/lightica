@@ -95,6 +95,12 @@ Lightica 빌드에는 **할 일 추가** 위젯이 들어 있습니다(LIGH-1482
 
 제어 센터에서는 **+** → **제어 항목 추가**에서 Lightica를 검색합니다. 동작 버튼을 지원하는 기기에서는 **설정 → 동작 버튼 → 제어 항목**에서 고를 수 있습니다.
 
+| 잠금 화면 사용자화 (오른쪽 아래) | 제어 센터 (왼쪽 위) | 할 일 입력 |
+|---|---|---|
+| ![잠금 화면에 배치한 위젯 두 개와 제어 항목](screenshots/1-lock-screen.jpg) | ![제어 센터에 추가한 더하기 버튼](screenshots/2-control-center.jpg) | ![제목 입력 칸과 키보드](screenshots/3-add-task.jpg) |
+
+이전 시험 빌드에서 추가한 버튼이 반응하지 않으면 Lightica를 한 번 열고 제어 항목을 지웠다가 다시 추가합니다. 그래도 열리지 않으면 **단축어 실행** 제어 항목에 Lightica의 **Add Task** 동작을 넣은 단축어를 연결할 수 있습니다.
+
 ### 동작 방식
 
 - 제어 항목은 iOS 18부터 위젯과 같은 확장에 등록됩니다. [Apple의 안내](https://developer.apple.com/documentation/widgetkit/creating-controls-to-perform-actions-across-the-system)에 따라 `LighticaControlIntent.swift`를 앱과 확장에 모두 넣습니다. 확장에만 있으면 목록에 보여도 앱을 열지 못할 수 있습니다. `OpenIntent`가 잠금 해제 후 앱을 열고 앱에서 위젯과 같은 `<번들 ID>://new-task` 링크를 처리합니다. `OpenURLIntent`는 유니버설 링크용이라 이 커스텀 스킴에는 쓰지 않습니다.

@@ -81,7 +81,7 @@ describe("redirectSystemPath", () => {
 
 describe("widget source", () => {
   it("opens the path this module recognises", () => {
-    const swift = readFileSync(path.join(__dirname, "native", "LighticaWidget.swift"), "utf8");
+    const swift = readFileSync(path.join(__dirname, "native", "LighticaControlIntent.swift"), "utf8");
     expect(swift).toContain(`static let path = "${NEW_TASK_LINK_PATH}"`);
   });
 });

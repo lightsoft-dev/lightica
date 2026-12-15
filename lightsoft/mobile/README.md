@@ -5,6 +5,7 @@
 - **Lightica 브랜드**: 앱 이름, 아이콘, 런치 화면, 로그인 화면 로고, 화면 문구의 제품 이름.
 - **빠른 추가**: 두 가지 동작입니다. **Add Task**는 기본값이 채워진 새 이슈 화면을 엽니다(Spotlight 검색, Siri, 단축어 앱 갤러리). **Quick Add Task**는 앱을 열지 않고 이슈를 만듭니다(단축어·자동화에서 제목을 넘길 때).
 - **할 일 추가 위젯**(LIGH-1482): 홈 화면·잠금 화면 위젯. 누르면 Add Task와 같은 새 이슈 화면이 키보드가 올라온 채로 열립니다.
+- **할 일 추가 제어 항목**(LIGH-1550)은 iOS 18부터 잠금 화면 아래 버튼과 제어 센터, 지원 기기의 동작 버튼에 연결할 수 있습니다.
 
 스토어·TestFlight에는 올리지 않았습니다. 지금은 Mac에서 직접 빌드해 iPhone에 설치합니다.
 
@@ -77,7 +78,7 @@ assentd run --need LIGHTICA_CF_ACCESS --reason "Lightica iPhone 앱 빌드" -- s
 - 로그인 세션은 앱을 열 때만 갱신됩니다. 앱을 오래 열지 않아 세션이 만료되면 "로그인이 만료되었습니다"가 나오고, 앱을 열어 다시 로그인하면 됩니다.
 - 동작 이름과 안내 문구는 한국어입니다. 앱 화면은 upstream이 지원하는 언어(영어·중국어)만 있습니다.
 
-## 홈 화면 위젯 (할 일 추가)
+## 할 일 추가 위젯과 잠금 화면 버튼
 
 Lightica 빌드에는 **할 일 추가** 위젯이 들어 있습니다(LIGH-1482). 위젯을 누르면 앱이 열리고 **Add Task**와 같은 새 이슈 화면이 뜹니다. 제목 칸에 커서가 있고 키보드가 올라온 상태이며, 프로젝트·상태·담당자는 Settings → Quick add의 기본값으로 채워집니다. 저장한 뒤의 동작도 Add Task와 같습니다.
 
@@ -85,8 +86,18 @@ Lightica 빌드에는 **할 일 추가** 위젯이 들어 있습니다(LIGH-1482
 - **잠금 화면(원형·직사각형)**: 잠금 화면을 길게 누름 → **사용자화** → 잠금 화면 → 위젯 칸 → Lightica.
 - 위젯 안에서 바로 글자를 입력할 수는 없습니다. iOS 위젯은 버튼과 토글만 지원합니다.
 
+### 잠금 화면 아래 버튼 (iOS 18 이상)
+
+1. Lightica를 한 번 열어 로그인하고 워크스페이스를 선택합니다.
+2. 잠금 화면을 길게 누르고 **사용자화**에서 잠금 화면을 고릅니다.
+3. 아래쪽에서 바꿀 버튼의 **−**를 누른 뒤 **+** → **Lightica** → **할 일 추가** → **완료**를 누릅니다.
+4. 잠금 화면에서 새 버튼을 길게 누르고 잠금을 풀면 위젯과 같은 새 이슈 화면이 열립니다. 제목을 입력하고 저장하기 전에는 이슈가 생기지 않습니다.
+
+제어 센터에서는 **+** → **제어 항목 추가**에서 Lightica를 검색합니다. 동작 버튼을 지원하는 기기에서는 **설정 → 동작 버튼 → 제어 항목**에서 고를 수 있습니다.
+
 ### 동작 방식
 
+- 제어 항목은 iOS 18부터 위젯과 같은 확장에 등록됩니다. [Apple의 안내](https://developer.apple.com/documentation/widgetkit/creating-controls-to-perform-actions-across-the-system)에 따라 `LighticaControlIntent.swift`를 앱과 확장에 모두 넣습니다. 확장에만 있으면 목록에 보여도 앱을 열지 못할 수 있습니다. `OpenIntent`가 잠금 해제 후 앱을 열고 앱에서 위젯과 같은 `<번들 ID>://new-task` 링크를 처리합니다. `OpenURLIntent`는 유니버설 링크용이라 이 커스텀 스킴에는 쓰지 않습니다.
 - 위젯은 앱과 다른 프로세스에서 돌아서 앱의 Keychain(현재 워크스페이스)을 읽지 못합니다. 그래서 위젯은 워크스페이스 없이 `<번들 ID>://new-task`를 열고, 앱이 `app/+native-intent.ts`(→ `lightsoft/widget/link.ts`)에서 이 링크를 마지막으로 연 워크스페이스의 `/<워크스페이스>/new-issue?quick_add=1`로 바꿉니다. Add Task가 여는 링크와 같습니다. 로그인하지 않았거나 고른 워크스페이스가 없으면 첫 화면(로그인·워크스페이스 선택)이 열립니다.
 - 앱이 꺼져 있다가 링크로 켜지면, upstream의 `app/(app)/_layout.tsx`는 저장된 세션을 복원하는 동안 로그인 화면으로 보내 링크를 버렸습니다. 세션 복원이 끝날 때까지 기다리게 고쳤습니다(위젯과 Add Task 모두 해당).
 - 위젯 확장은 `lightsoft/widget/plugin.js`가 prebuild 때마다 `ios/LighticaWidget/`에 다시 쓰고, Xcode 타깃은 처음 한 번만 추가합니다. 기존 `ios/`가 있어도 `scripts/ios-run.sh`의 prebuild로 붙습니다. **Lightica 빌드에만** 붙고 upstream Multica 빌드에는 붙지 않습니다.
@@ -121,6 +132,7 @@ pnpm --filter @multica/mobile typecheck
 pnpm --filter @multica/mobile lint
 pnpm --filter @multica/mobile test
 bash apps/mobile/lightsoft/quick-add/native/test.sh   # Swift 요청·오류 처리 (macOS + Xcode)
+bash apps/mobile/lightsoft/widget/native/test.sh /path/to/Lightica.app   # 빌드 후 앱·확장 인텐트와 스킴 확인
 ```
 
 단축어 동작 자체(App Intents 등록, Keychain 읽기)는 실제 기기나 시뮬레이터에 설치해 단축어 앱에서 확인합니다.

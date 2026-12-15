@@ -18,7 +18,11 @@ const LIGHTICA_BUNDLE_ID = "dev.lightsoft.lightica.mobile";
 function withLightsoft(config) {
   const withQuickAdd = {
     ...config,
-    plugins: [...(config.plugins ?? []), "./lightsoft/quick-add/plugin.js"],
+    plugins: [
+      ...(config.plugins ?? []),
+      "./lightsoft/quick-add/plugin.js",
+      "./lightsoft/routine-reminders/plugin.js",
+    ],
   };
   if (process.env.EXPO_PUBLIC_APP_BRAND !== "lightica") return withQuickAdd;
 

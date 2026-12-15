@@ -143,6 +143,14 @@ export default function SettingsPage() {
           title={t("lightsoft:quick_add.title")}
           subtitle={t("lightsoft:quick_add.subtitle")}
         />
+        <Separator />
+        {/* Lightsoft fork: daily routine reminders on this phone. */}
+        <NavRow
+          onPress={() => router.push(`/${currentSlug}/more/settings/routine-reminders`)}
+          chevronColor={mutedFg}
+          title={t("lightsoft:routines.title")}
+          subtitle={t("lightsoft:routines.subtitle")}
+        />
       </SectionGroup>
 
       <SectionGroup title={t("account.workspaces")}>

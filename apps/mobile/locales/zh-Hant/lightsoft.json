@@ -12,5 +12,26 @@
     "step_action": "加入本 App 的「Quick Add Task」動作。",
     "step_title": "將標題設為「每次都詢問」，或傳入其他動作的文字。",
     "step_run": "從主畫面、動作按鈕或 Siri 執行，不需開啟 App。"
+  },
+  "routines": {
+    "title": "日常提醒",
+    "subtitle": "在此手機上每天提醒",
+    "list": "提醒",
+    "list_description": "每個提醒每天在設定時間通知你。提醒由此手機排程，無需連網。",
+    "empty": "還沒有提醒。",
+    "add": "新增提醒",
+    "limit": "最多可新增 {{count}} 個提醒。",
+    "new": "新增提醒",
+    "edit": "編輯提醒",
+    "name": "名稱",
+    "name_placeholder": "例如：伸展",
+    "time": "時間",
+    "delete": "刪除提醒",
+    "delete_confirm": "刪除「{{title}}」？",
+    "permission_undetermined": "允許通知後，提醒才能通知你。",
+    "permission_allow": "允許通知",
+    "permission_denied": "此 App 的通知已關閉。請在「設定」App 中開啟以接收提醒。",
+    "open_settings": "開啟設定",
+    "save_failed": "無法儲存提醒。"
   }
 }

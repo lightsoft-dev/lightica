@@ -70,12 +70,29 @@ make web-dev    # http://localhost:13100, API는 운영 127.0.0.1:8080
 - 포크 코드는 새 파일에 모았습니다: `server/internal/{handler,service}/lightsoft_chat_model.go`, `server/pkg/db/queries/lightsoft_chat_model.sql`, `packages/core/chat/model-selection.ts`, `packages/core/api/lightsoft-chat-model-selection.ts`, `packages/views/chat/components/chat-model-selection-picker.tsx`.
 - upstream 파일에는 연결 코드만 몇 줄 넣었습니다: `chat.go`, `task.go`, `daemon.go`, `router.go`, `client.ts`, `use-chat-controller.ts`, `chat-page.tsx`, `chat-window.tsx`. 릴리스 merge에서 충돌이 나면 이 지점부터 확인하세요.
 
+### 모델 이름·effort 표시 (LIGH-845)
+
+- 모델 선택기(에이전트 속성·설정, 채팅 입력창)는 raw id 대신 카탈로그 이름을 보여 줍니다. Claude 별칭은 지금 실제로 도는 버전을 함께 보여 줍니다(`opus` → `Opus 5.5 (opus)`). 모델이 비어 있으면 Claude는 CLI 기본 모델을 붙여 `기본값 · Opus 5.5`로 보여 줍니다.
+- 별칭은 런타임 카탈로그에서 같은 계열의 가장 높은 버전으로 풉니다. 카탈로그는 데몬이 resolved id(`claude-opus-5-5`)로만 보내기 때문입니다. 같은 이유로 `opus` 에이전트의 effort 행과 채팅 effort 선택기가 숨겨져 있었는데, 이제 보입니다. 데몬은 별칭의 effort를 검증하지 못하면 CLI에 그대로 넘깁니다.
+- 에이전트 목록 모델 열은 `Opus 5.5 · 기본`처럼 모델과 effort를 함께 보여 줍니다. 비어 있으면 `런타임 기본값`/`기본`으로 표시합니다.
+- 실제로 쓰인 모델은 런의 토큰 usage에서 읽습니다(`GET /api/agents/{id}/tasks?include_usage=true`, upstream API). 에이전트 속성의 "최근 런 모델"과 채팅 답변 아래 `· Opus 5.5`가 이 값입니다. 에이전트의 최근 런 50개 안에 있는 답변만 표시합니다. 런의 effort는 기록되지 않아 표시하지 않습니다.
+- 서버·DB·데몬 변경은 없습니다. 포크 코드는 `packages/core/lightsoft/run-models/`, `packages/views/lightsoft/model-display/`에 있고, upstream 파일에는 연결 코드만 넣었습니다: `model-capability.ts`, `model-picker.tsx`, `agents-page.tsx`, `agent-properties-panel.tsx`, `chat-message-list.tsx`, `client.ts`(`includeUsage` 옵션).
+
 ### 한글 등 비라틴 입력 상태에서도 단축키 동작 (LIGH-346)
 
 - 한글 입력 상태에서 `ㄷ`을 누르면 `E` 단축키가 동작합니다. 비라틴 글자(한글, 키릴, 그리스, 가나 등)는 `KeyboardEvent.key` 대신 물리 키(`code`, 예: `KeyE`)로 해석합니다. 라틴 배열(AZERTY, Dvorak, 독일어 등)은 지금처럼 입력된 글자 그대로 씁니다.
 - 설정의 단축키 녹화도 같은 규칙이라, 한글 상태에서 녹화해도 `E`로 저장됩니다. 예전에 `ㄷ`처럼 한글로 저장된 단축키도 계속 동작합니다.
 - 코드는 `packages/core/shortcuts/definitions.ts`의 `eventKey` 한 곳입니다. 글자를 직접 비교하던 곳(첨부 미리보기 `G`/`I`, 산출물 개요 `G`, 피커의 `Ctrl+N/J/P/K`)은 `shortcutFromEvent(e)?.key`로 바꿨습니다. 릴리스 merge에서 충돌이 나면 이 파일들부터 확인하세요.
 - 데스크톱 앱 고정 단축키(`⌘W` 탭 닫기, `⌘R` 새로고침 차단, `⇧⌘N` 새 창)도 같은 규칙입니다(`apps/desktop/src/main/keyboard-shortcuts.ts`의 `letterKey`). 고치기 전에는 한글 상태의 `⌘W`가 기본 메뉴의 창 닫기로 넘어갔습니다. 숫자·기호 고정 단축키(`⌘1`~`⌘9`, 줌, `⌘,`)는 한글 배열도 같은 글자를 내므로 그대로입니다.
+
+### 에이전트가 주인을 위해 비공개 프로젝트 만들기 (LIGH-1372)
+
+- **이유**: 업무 자동화로 에이전트가 비공개 프로젝트를 많이 만들어야 합니다. upstream은 에이전트가 프로젝트 접근 권한을 바꾸는 요청을 모두 403(`agents cannot change project access`)으로 막습니다. 포크는 **생성 한 가지만** 좁게 엽니다. 다른 멤버가 남의 에이전트를 불러 비공개 프로젝트를 만들거나, 누가 시켰든 에이전트가 접근 권한을 바꾸는 일은 계속 막힙니다.
+- **허용 조건**(모두 만족): ① 살아 있는 에이전트 태스크 실행이고 `originator_user_id`가 기록돼 있다. `accountable_user_id`는 보지 않는다(사람이 승인하지 않은 실행에 감사용으로만 붙는 값). ② originator가 에이전트 주인이다. ③ originator가 워크스페이스 멤버이고 게스트가 아니다. 유료 기능·게스트 검사는 사람 경로와 같이 originator 기준으로 돈다. ④ `member_ids`는 비었거나 originator만 있다. ⑤ 리드는 없거나 originator다.
+- **결과**: 멤버는 originator 한 명이고 접근 관리자도 originator입니다. 런타임 주인은 멤버가 되지 않습니다. `project.creator_type/creator_id`에는 에이전트가, `project_member.added_by`에는 originator가 남습니다. 서버 로그에 `lightsoft: agent run creates a private project for its owner`(agent_id, task_id, originator_id)가 남습니다.
+- **계속 막힘**: 공개 범위 변경, 멤버 추가·제거, 비공개 프로젝트 리드 변경(`requireHumanProjectAccessActor` 그대로).
+- **originator 기록 방식**: 배정은 배정한 사람, 멤버 댓글(구독 반응 포함)은 댓글 쓴 사람, 채팅은 메시지 보낸 사람이 originator입니다. 에이전트 댓글·하위 이슈로 이어진 실행은 앞 실행의 originator를 복사합니다. `multica issue wakeup`은 만든 실행의 originator를 이어받습니다. 오토파일럿 일정·웹훅 실행은 트리거를 만든 사람이 originator입니다. 그래서 주인이 직접 만든 오토파일럿도 허용됩니다. 사람을 찾지 못한 실행(`owner_fallback`, `rule_owner`, `unattributed`)은 originator가 비어 있어 거절됩니다. 행위자가 없는 시스템 wakeup은 이슈를 만든 사람으로 기록되는 upstream 규칙을 그대로 따릅니다.
+- **코드 위치**: `server/internal/handler/lightsoft_agent_private_project.go`(규칙 전부), 테스트 `lightsoft_agent_private_project_test.go`. upstream 파일은 `project.go`의 `CreateProject`에서 `requireHumanProjectAccessActor` 호출 한 줄을 `lightsoftPrivateProjectCreator` 호출로 바꿨습니다. 릴리스 merge에서 충돌이 나면 이 지점만 확인하세요. upstream 문서(`apps/docs`)의 "Agents cannot change any project's access" 문구는 merge 충돌을 줄이려고 그대로 둡니다.
 
 ## 포크 backend (운영)
 

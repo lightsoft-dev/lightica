@@ -79,4 +79,24 @@ describe("daemonSpawnEnv", () => {
 
     expect(source).toEqual({ ...LAUNCHER_ENV, PATH: DEV_PATH });
   });
+
+  it("drops a temp directory variable that names a missing directory", () => {
+    const live = resolve("/var/folders/T");
+    const gone = resolve("/var/folders/T/multica-claude-warm-1/tmp");
+
+    const env = daemonSpawnEnv(
+      { ...USER_ENV, TMPDIR: gone, TMP: gone, TEMP: live },
+      (path) => path === live,
+    );
+
+    expect(env).toEqual({ ...USER_ENV, TEMP: live, MULTICA_LAUNCHED_BY: "desktop" });
+  });
+
+  it("keeps a temp directory variable that names an existing directory", () => {
+    const live = resolve("/var/folders/T");
+
+    const env = daemonSpawnEnv({ ...USER_ENV, TMPDIR: live }, (path) => path === live);
+
+    expect(env.TMPDIR).toBe(live);
+  });
 });

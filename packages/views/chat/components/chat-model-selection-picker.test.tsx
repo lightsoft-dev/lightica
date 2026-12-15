@@ -64,12 +64,17 @@ const agent = {
   thinking_level: "low",
 } as Agent;
 
-function renderPicker(sessionId: string | null = "session-1") {
+// The model trigger is labelled "Model · <name> · <id>" (LIGH-845).
+function modelTrigger(name: string) {
+  return screen.findByRole("button", { name: `${enAgents.pickers.model_tooltip.replace("{{value}}", name)}` });
+}
+
+function renderPicker(sessionId: string | null = "session-1", forAgent: Agent = agent) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <I18nProvider locale="en" resources={TEST_RESOURCES}>
       <QueryClientProvider client={queryClient}>
-        <ChatModelSelectionPicker agent={agent} sessionId={sessionId} />
+        <ChatModelSelectionPicker agent={forAgent} sessionId={sessionId} />
       </QueryClientProvider>
     </I18nProvider>,
   );
@@ -100,36 +105,42 @@ describe("ChatModelSelectionPicker (LIGH-104)", () => {
 
   it("shows the agent's values until the chat records its own", async () => {
     renderPicker();
-    expect(await screen.findByText("claude-sonnet-4-6")).toBeTruthy();
+    expect(await modelTrigger("Sonnet 4.6 · claude-sonnet-4-6")).toBeTruthy();
     expect(await screen.findByText("Low")).toBeTruthy();
   });
 
   it("shows the session's recorded selection", async () => {
     h.recorded = { model: "claude-opus-4-1", thinking_level: "high" };
     renderPicker();
-    expect(await screen.findByText("claude-opus-4-1")).toBeTruthy();
+    expect(await modelTrigger("Opus 4.1 · claude-opus-4-1")).toBeTruthy();
     expect(await screen.findByText("High")).toBeTruthy();
   });
 
   it("keeps a picked model as this chat's draft", async () => {
     renderPicker(null);
-    fireEvent.click(await screen.findByText("claude-sonnet-4-6"));
+    fireEvent.click(await modelTrigger("Sonnet 4.6 · claude-sonnet-4-6"));
     fireEvent.click(await screen.findByText("Opus 4.1"));
 
     expect(useChatModelSelectionDraftStore.getState().drafts).toEqual({
       "new:agent-1": { model: "claude-opus-4-1", thinking_level: "" },
     });
-    expect(await screen.findByText("claude-opus-4-1")).toBeTruthy();
+    expect(await modelTrigger("Opus 4.1 · claude-opus-4-1")).toBeTruthy();
   });
 
   it("stores the agent's own model as no override", async () => {
     h.recorded = { model: "claude-opus-4-1", thinking_level: "" };
     renderPicker();
-    fireEvent.click(await screen.findByText("claude-opus-4-1"));
+    fireEvent.click(await modelTrigger("Opus 4.1 · claude-opus-4-1"));
     fireEvent.click(await screen.findByText("Sonnet 4.6"));
 
     expect(useChatModelSelectionDraftStore.getState().drafts).toEqual({
       "session-1": { model: "", thinking_level: "" },
     });
+  });
+
+  it("names the version an alias runs and offers its effort (LIGH-845)", async () => {
+    renderPicker("session-1", { ...agent, model: "opus", thinking_level: "" } as Agent);
+    expect(await modelTrigger("Opus 4.1 (opus) · claude-opus-4-1")).toBeTruthy();
+    expect(await screen.findByText(enAgents.pickers.thinking_default)).toBeTruthy();
   });
 });

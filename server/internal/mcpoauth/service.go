@@ -30,6 +30,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/multica-ai/multica/server/internal/auth"
+	"github.com/multica-ai/multica/server/internal/lightsoftmcp"
 	"github.com/multica-ai/multica/server/internal/middleware"
 	"github.com/multica-ai/multica/server/internal/util"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
@@ -72,6 +73,8 @@ type Config struct {
 	Pool         *pgxpool.Pool
 	AppURL       string
 	PublicAPIURL string
+	// External is the Lightsoft fork's external MCP host pair (nil = off).
+	External *lightsoftmcp.ExternalHost
 }
 
 // Service serves MCP OAuth 2.1 discovery, registration, token, revocation, and
@@ -81,6 +84,7 @@ type Service struct {
 	pool         *pgxpool.Pool
 	appURL       string
 	publicAPIURL string
+	external     *lightsoftmcp.ExternalHost
 }
 
 // New constructs a new MCP OAuth 2.1 Service.
@@ -90,6 +94,7 @@ func New(cfg Config) *Service {
 		pool:         cfg.Pool,
 		appURL:       strings.TrimRight(strings.TrimSpace(cfg.AppURL), "/"),
 		publicAPIURL: strings.TrimRight(strings.TrimSpace(cfg.PublicAPIURL), "/"),
+		external:     cfg.External,
 	}
 }
 
@@ -97,6 +102,9 @@ func New(cfg Config) *Service {
 // identifiers. Prefers configured PublicAPIURL, falling back to the incoming
 // request's scheme and Host header (honoring X-Forwarded-Proto/Host).
 func (s *Service) PublicOrigin(r *http.Request) string {
+	if s != nil && s.external.Matches(r) {
+		return s.external.PublicURL() // Lightsoft fork: external MCP host
+	}
 	if s != nil && s.publicAPIURL != "" {
 		return s.publicAPIURL
 	}
@@ -106,6 +114,9 @@ func (s *Service) PublicOrigin(r *http.Request) string {
 // WebAppOrigin resolves the user-facing web app origin that hosts
 // /oauth/authorize. Falls back to PublicOrigin for single-origin deployments.
 func (s *Service) WebAppOrigin(r *http.Request) string {
+	if s != nil && s.external.Matches(r) && s.external.AppURL() != "" {
+		return s.external.AppURL() // Lightsoft fork: consent behind Cloudflare Access
+	}
 	if s != nil && s.appURL != "" {
 		return s.appURL
 	}

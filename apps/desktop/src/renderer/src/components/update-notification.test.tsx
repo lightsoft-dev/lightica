@@ -117,6 +117,30 @@ describe("UpdateNotification", () => {
     expect(mocks.installUpdate).toHaveBeenCalledOnce();
   });
 
+  it("keeps a dismissed download closed across both update event channels", async () => {
+    const version = "0.15.1-20261215";
+    renderBanner();
+    act(() => downloadState({ status: "downloaded", version }));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(screen.queryByText(`Lightica v${version}`)).toBeNull());
+
+    act(() => {
+      downloadState({ status: "downloaded", version });
+      updateDownloaded({ version });
+    });
+    expect(screen.queryByText(`Lightica v${version}`)).toBeNull();
+    act(() => updateDownloaded({ version: "0.15.1-20261215.2" }));
+    expect(screen.getByText("Lightica v0.15.1-20261215.2")).toBeInTheDocument();
+  });
+
+  it("keeps a live update when an older startup snapshot resolves", async () => {
+    initialDownloadState = { status: "downloaded", version: "0.15.0-20261214" };
+    renderBanner();
+    await act(async () => updateDownloaded({ version: "0.15.1-20261215" }));
+
+    expect(screen.getByText("Lightica v0.15.1-20261215")).toBeInTheDocument();
+  });
+
   it("quits and installs a downloaded update from 지금 업데이트", () => {
     renderBanner();
     act(() => updateDownloaded({ version: "0.11.0-20261121" }));

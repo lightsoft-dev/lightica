@@ -145,6 +145,9 @@ vi.mock("@multica/core/workspace/queries", () => ({
 
 vi.mock("@multica/core/runtimes", () => ({
   runtimeListOptions: () => ({ queryKey: ["runtimes"] }),
+  // Lightsoft (LIGH-845): the model column reads the runtime catalog.
+  runtimeModelsOptions: () => ({ queryKey: ["runtime-models"] }),
+  isRuntimeUsableForUser: () => true,
 }));
 
 // View-layer children with heavy / portal deps — stub to keep the test focused

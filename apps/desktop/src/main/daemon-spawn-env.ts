@@ -1,3 +1,4 @@
+import { statSync } from "fs";
 import { basename, delimiter, dirname, join } from "path";
 
 // Lowercase `npm_*` / `pnpm_*` is what pnpm writes for a script run: its whole
@@ -28,6 +29,10 @@ const LAUNCHER_ENV_NAMES = new Set([
   "ELECTRON_RENDERER_URL",
 ]);
 
+// Where a child process puts its temp files: TMPDIR on POSIX, TMP and TEMP on
+// Windows.
+const TEMP_DIR_ENV_NAMES = new Set(["TMPDIR", "TMP", "TEMP"]);
+
 /**
  * Env for every CLI child the Desktop app spawns. The daemon passes its own env
  * on to each agent task, so whatever lands here is what agents see.
@@ -39,10 +44,25 @@ const LAUNCHER_ENV_NAMES = new Set([
  * the dev checkout, and NODE_ENV=development breaks Next.js and Vite
  * production builds. NODE_ENV_ELECTRON_VITE marks that launch, so the launcher
  * env is dropped only when it is present. A packaged app is not launched this
- * way, so its env reaches the daemon untouched.
+ * way, so the rest of its env reaches the daemon untouched.
+ *
+ * A Desktop relaunched from inside an agent task inherits that task's private
+ * temp directory, which is removed when the task ends. The daemon then fails
+ * every agent CLI version probe and registers no runtime. A temp directory
+ * variable naming a directory that does not exist is dropped, so the daemon
+ * falls back to the system default.
  */
-export function daemonSpawnEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function daemonSpawnEnv(
+  env: NodeJS.ProcessEnv,
+  isDirectory: (path: string) => boolean = isExistingDirectory,
+): NodeJS.ProcessEnv {
   const spawnEnv: NodeJS.ProcessEnv = { ...env, MULTICA_LAUNCHED_BY: "desktop" };
+  for (const name of Object.keys(spawnEnv)) {
+    const value = spawnEnv[name];
+    if (TEMP_DIR_ENV_NAMES.has(name.toUpperCase()) && value && !isDirectory(value)) {
+      delete spawnEnv[name];
+    }
+  }
   if (spawnEnv.NODE_ENV_ELECTRON_VITE === undefined) return spawnEnv;
 
   const scriptDir = spawnEnv.PNPM_SCRIPT_SRC_DIR;
@@ -60,6 +80,14 @@ export function daemonSpawnEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     spawnEnv[pathKey] = withoutScriptBins(spawnEnv[pathKey] ?? "", scriptDir);
   }
   return spawnEnv;
+}
+
+function isExistingDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 // pnpm puts `node_modules/.bin` of the script's package and each ancestor, and

@@ -24,6 +24,7 @@ import (
 
 	"github.com/multica-ai/multica/server/internal/cli"
 	"github.com/multica-ai/multica/server/internal/daemon"
+	"github.com/multica-ai/multica/server/internal/daemon/execenv"
 	logger_pkg "github.com/multica-ai/multica/server/internal/logger"
 	"github.com/multica-ai/multica/server/internal/selfexec"
 	"github.com/multica-ai/multica/server/internal/util"
@@ -1102,6 +1103,13 @@ func runDaemonForeground(cmd *cobra.Command) error {
 		return err
 	}
 
+	if inheritedTaskCodexHome(workspacesRoot, os.Getenv("CODEX_HOME")) {
+		if err := os.Unsetenv("CODEX_HOME"); err != nil {
+			return fmt.Errorf("drop inherited task CODEX_HOME: %w", err)
+		}
+		logger.Warn("ignoring a task-local CODEX_HOME inherited by the daemon")
+	}
+
 	overrides := daemon.Overrides{
 		ServerURL:      serverURL,
 		DaemonID:       flagString(cmd, "daemon-id"),
@@ -1901,6 +1909,28 @@ func resolveDaemonStringOverride(flagValue, envName, cfgValue string) string {
 		return ""
 	}
 	return cfgValue
+}
+
+// A desktop relaunched by an agent can inherit its private Codex home.
+// Reject only the task layout under this daemon's marked workspaces root.
+// The root marker survives cleanup, unlike individual task directories.
+func inheritedTaskCodexHome(root, home string) bool {
+	if root == "" || home == "" {
+		return false
+	}
+	home = filepath.Clean(home)
+	if filepath.Base(home) != "codex-home" {
+		return false
+	}
+	parent := filepath.Dir(filepath.Dir(filepath.Dir(home)))
+	if !samePath(parent, root) {
+		a, errA := os.Stat(parent)
+		b, errB := os.Stat(root)
+		if errA != nil || errB != nil || !os.SameFile(a, b) {
+			return false
+		}
+	}
+	return daemonTaskContextMarkerPathFrom(root) == filepath.Join(root, execenv.TaskContextMarkerRelPath)
 }
 
 // resolveWorkspacesRootForProfile is the single human-CLI resolver for the

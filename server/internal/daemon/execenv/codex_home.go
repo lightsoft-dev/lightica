@@ -206,6 +206,16 @@ func prepareCodexHomeWithOpts(codexHome string, opts CodexHomeOptions, logger *s
 		return fmt.Errorf("create codex-home dir: %w", err)
 	}
 
+	// Check before modifying sessions, links or copied files. The same
+	// directory can also be reached through an alias of one of its parents.
+	taskInfo, err := os.Stat(codexHome)
+	if err != nil {
+		return fmt.Errorf("stat task Codex home: %w", err)
+	}
+	if sharedInfo, err := os.Stat(sharedHome); err == nil && os.SameFile(taskInfo, sharedInfo) {
+		return fmt.Errorf("task and shared Codex homes must be separate directories")
+	}
+
 	// Give the task its own local sessions/ directory instead of symlinking the
 	// shared ~/.codex/sessions in — a huge shared history would otherwise stall
 	// Codex's `initialize` state backfill (MUL-4424). See prepareCodexSessionsDir.

@@ -496,6 +496,14 @@ print((d.get("cli_version") or "?") if up else "-", d.get("active_task_count",0)
 }
 app_version() { defaults read "$1/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null; }
 signing_team() { codesign -dv --verbose=2 "$1" 2>&1 | awk -F= '$1=="TeamIdentifier" {print $2}'; }
+# A task that deploys an update can still be running when the app reopens.
+# Start both the new and rolled-back app without its private Codex home,
+# temporary directories, or task credentials. The desktop starts the daemon.
+reopen_lightica() {
+  /usr/bin/env -i HOME="$HOME" USER="${USER:-}" LOGNAME="${LOGNAME:-}" PATH="$PATH" \
+    open -g "$LIGHTICA_APP"
+}
+
 lightica_pid() { pgrep -f "^$LIGHTICA_APP/Contents/MacOS/" | head -1; }
 wait_while() {  # $1 = seconds; the rest: a command that succeeds while there is something to wait for
   local i n=$1; shift
@@ -557,13 +565,13 @@ for r in json.load(open(sys.argv[1])).get("releases",[]):
     if ! { mv "$LIGHTICA_APP" "$keep/" && mv "$new" "$LIGHTICA_APP"; }; then
       [ -d "$LIGHTICA_APP" ] || mv "$keep/$(basename "$LIGHTICA_APP")" "$LIGHTICA_APP"
       rm -rf "$stage"
-      open -g "$LIGHTICA_APP" 2>/dev/null
+      reopen_lightica 2>/dev/null
       failed "Mac Studio Lightica \`$want\` 설치 실패 — 앱을 바꾸지 못해 \`$(app_version "$LIGHTICA_APP")\`로 되돌림"
       return 1
     fi
   fi
   rm -rf "$stage"
-  open -g "$LIGHTICA_APP" || { failed "Mac Studio Lightica \`$want\`를 설치했지만 다시 열지 못함 — Mac Studio에서 Lightica를 실행"; return 1; }
+  reopen_lightica || { failed "Mac Studio Lightica \`$want\`를 설치했지만 다시 열지 못함 — Mac Studio에서 Lightica를 실행"; return 1; }
   changed "Mac Studio Lightica \`${have:-?}\` → \`$want\` 설치 — 데몬은 진행 중 태스크가 끝나면 새 CLI로 다시 뜸"
 }
 

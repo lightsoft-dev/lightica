@@ -189,34 +189,37 @@ export function UpdatesSettingsTab() {
                 <p role="status" className="mt-2 inline-flex flex-wrap items-center gap-1.5">
                   <Check className="size-3.5 shrink-0 text-success" />
                   {t(($) => $.desktop.updates.download_ready, { version: state.latestVersion })}
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    onClick={() => void window.updater.installUpdate()}
-                  >
-                    {LIGHTICA_UPDATE_COPY.installNow}
-                  </Button>
                 </p>
               )}
             </>
           }
         >
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleCheck}
-            disabled={state.status === "checking" || state.status === "available"}
-            aria-busy={state.status === "checking"}
-          >
-            {state.status === "checking" ? (
-              <>
-                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
-                {t(($) => $.desktop.updates.checking)}
-              </>
-            ) : (
-              state.status === "error" ? t(($) => $.desktop.updates.retry) : t(($) => $.desktop.updates.check_now)
-            )}
-          </Button>
+          {state.status === "downloaded" ? (
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => void window.updater.installUpdate()}
+            >
+              {LIGHTICA_UPDATE_COPY.installNow}
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleCheck}
+              disabled={state.status === "checking" || state.status === "available"}
+              aria-busy={state.status === "checking"}
+            >
+              {state.status === "checking" ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
+                  {t(($) => $.desktop.updates.checking)}
+                </>
+              ) : (
+                state.status === "error" ? t(($) => $.desktop.updates.retry) : t(($) => $.desktop.updates.check_now)
+              )}
+            </Button>
+          )}
         </SettingsRow>
       </SettingsCard>
     </SettingsTab>

@@ -118,9 +118,10 @@ function AccountSection({
           </div>
         )}
         {hasHistory && (
-          <div className="px-4 py-3">
+          <figure className="space-y-2 px-4 py-3">
+            <figcaption className="text-label font-medium">사용률 추이</figcaption>
             <LimitHistoryChart series={account.history} labelFor={seriesLabel} from={from} to={now} />
-          </div>
+          </figure>
         )}
         {runtimes.length > 0 && (
           <p className="truncate px-4 py-2.5 text-caption text-muted-foreground" title={runtimes.join(", ")}>

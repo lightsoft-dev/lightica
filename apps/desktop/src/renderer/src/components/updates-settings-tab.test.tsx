@@ -36,6 +36,7 @@ const translations = {
       check_failed: "Unable to check. Please retry.",
       download_failed: "Download failed. You can keep using this version.",
       download_ready: "v{{version}} is ready to install.",
+      banner_restart: "Restart now",
       retry: "Retry",
     },
   },
@@ -169,7 +170,11 @@ describe("UpdatesSettingsTab", () => {
     act(() => downloadListener({ status: "downloaded", version: "1.2.4" }));
     expect(screen.getByRole("status")).toHaveTextContent("v1.2.4 is ready to install.");
     expect(screen.queryByText("Downloading v1.2.4")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "지금 업데이트" }));
+    expect(screen.queryByRole("button", { name: "Check now" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Restart now" })).not.toBeInTheDocument();
+    const restartButton = screen.getByRole("button", { name: "지금 업데이트" });
+    expect(restartButton).toBeEnabled();
+    fireEvent.click(restartButton);
     expect(mocks.installUpdate).toHaveBeenCalledOnce();
     unmount();
     expect(mocks.unsubscribe).toHaveBeenCalledOnce();

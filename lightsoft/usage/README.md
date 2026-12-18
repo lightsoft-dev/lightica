@@ -14,7 +14,7 @@ Mac Studio에서 에이전트가 쓰는 구독 계정(Claude Max, Codex)의 한�
 
 - 운영 backend·DB·데몬은 바꾸지 않습니다. 서비스는 호출한 사람의 세션으로 `/api/me`와 워크스페이스 구성원 목록만 읽습니다.
 - upstream v0.11.0에도 런타임 페이지에 한도를 보여 주는 기능이 있습니다(MUL-9427). 다만 그 값은 데몬이 작업 중에 보내야 쌓이고, 이 맥의 데몬(0.9.0)은 보내지 않습니다. 이 서비스는 데몬 버전과 상관없이 계정에서 직접 읽고, 추이를 남깁니다.
-- 스냅샷은 upstream 런타임 한도와 같은 모양(`plan_type`, `windows[kind, used_percent, window_minutes, resets_at, status]`, `credits`, `observed_at`)입니다. 그래서 화면은 런타임 페이지의 한도 줄(`WindowRow`, `describeRateLimitWindow`)을 그대로 씁니다. 사용률 막대, 페이스 표시, 초기화까지 남은 시간이 런타임 페이지와 같습니다.
+- 스냅샷은 upstream 런타임 한도와 같은 모양(`plan_type`, `windows[kind, used_percent, window_minutes, resets_at, status]`, `credits`, `observed_at`)입니다. 화면은 런타임 페이지의 한도 줄(`WindowRow`, `describeRateLimitWindow`)을 그대로 씁니다. v0.17.0부터 막대는 남은 한도를, 아래 ‘사용률 추이’ 그래프는 사용한 비율을 보여 줍니다. 예를 들어 27%를 썼다면 막대에는 73%가 남아 있습니다.
 - 코드
   - 서비스: 이 폴더(별도 Go 모듈, 외부 의존성 없음)
   - 클라이언트: `packages/core/lightsoft/usage/`

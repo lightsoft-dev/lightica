@@ -129,8 +129,10 @@ describe("SubscriptionLimitsPage", () => {
 
     const claude = await screen.findByRole("region", { name: "Claude Max" });
     expect(within(claude).getByText("Max 20x")).toBeTruthy();
-    expect(within(claude).getByRole("meter", { name: "Weekly" }).getAttribute("aria-valuenow")).toBe("27");
-    expect(within(claude).getByText("27% used")).toBeTruthy();
+    // The shared runtime meter shows quota left. History still tracks usage.
+    expect(within(claude).getByRole("meter", { name: "Weekly" }).getAttribute("aria-valuenow")).toBe("73");
+    expect(within(claude).getByText("73% left")).toBeTruthy();
+    expect(within(claude).getByText("사용률 추이")).toBeTruthy();
     // A failed read keeps the last snapshot and says why it is old.
     expect(within(claude).getByRole("status").textContent).toBe("Claude 로그인 토큰이 만료됐습니다.");
     // Runtimes the list no longer knows are left out.
@@ -138,6 +140,8 @@ describe("SubscriptionLimitsPage", () => {
 
     const codex = screen.getByRole("region", { name: "Codex" });
     expect(within(codex).getByText("Reset since last report")).toBeTruthy();
+    expect(within(codex).getByRole("meter", { name: "Weekly" }).getAttribute("aria-valuenow")).toBe("100");
+    expect(within(codex).queryByText("사용률 추이")).toBeNull();
     expect(within(codex).getByText("잔액 62,500")).toBeTruthy();
 
     const [url] = fetchMock.mock.calls[0]!;

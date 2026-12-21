@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import type { Agent, ChatPendingTask, ChatSession, Project } from "@multica/core/types";
+import type { Agent, ChatPendingTask, ChatSendOptions, ChatSession, Project } from "@multica/core/types";
 
 interface QueuedRestore {
   id: string;
@@ -1635,7 +1635,7 @@ describe("useChatController.handleSend — chat model selection", () => {
     h.agents = [agentA];
   });
 
-  async function sendFrom(activeSessionId: string | null, options?: { queue?: boolean }) {
+  async function sendFrom(activeSessionId: string | null, options?: ChatSendOptions) {
     h.store.activeSessionId = activeSessionId;
     const { result } = renderHook(() => useChatController());
     let sent = false;
@@ -1645,13 +1645,14 @@ describe("useChatController.handleSend — chat model selection", () => {
     return sent;
   }
 
-  it("queues the session's draft in its workspace and records it once accepted", async () => {
+  it("preserves queue order and workspace when sending a model draft and records it once accepted", async () => {
     useChatModelSelectionDraftStore.getState().setDraft("sA", opus);
 
-    await sendFrom("sA", { queue: true });
+    await sendFrom("sA", { queue: true, preserveOrder: true });
 
     expect(api.sendChatMessage).toHaveBeenCalledWith("sA", "hello", undefined, {
       queue: true,
+      preserveOrder: true,
       workspace: { workspaceId: "ws-1" },
     }, opus);
     expect(h.queryClient.setQueryData).toHaveBeenCalledWith(

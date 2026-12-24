@@ -180,7 +180,6 @@ const BASE_AGENT: Agent = {
   runtime_id: "runtime-1",
   name: "Base Agent",
   description: "",
-  instructions: "",
   avatar_url: null,
   runtime_mode: "cloud",
   runtime_config: {},

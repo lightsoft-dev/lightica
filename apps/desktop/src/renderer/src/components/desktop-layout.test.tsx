@@ -164,10 +164,10 @@ describe("DesktopShell sidebar trigger", () => {
       "data-external-trigger",
       "true",
     );
-    // The toolbar floats over the 56px rail; the tabs start past the rest
+    // The toolbar floats over the 48px rail; the tabs start past the rest
     // of it whether or not the panel inside the card is open.
     const mainTopBar = container.querySelector('[data-slot="main-top-bar"]');
-    expect(mainTopBar).toHaveStyle({ paddingLeft: "144px" });
+    expect(mainTopBar).toHaveStyle({ paddingLeft: "152px" });
 
     fireEvent.click(
       container.querySelector('[data-sidebar="trigger"]')!,
@@ -176,7 +176,7 @@ describe("DesktopShell sidebar trigger", () => {
       "data-sidebar-state",
       "collapsed",
     );
-    expect(mainTopBar).toHaveStyle({ paddingLeft: "144px" });
+    expect(mainTopBar).toHaveStyle({ paddingLeft: "152px" });
     expect(queryByRole("status", { name: /loading workspace/i })).toBeNull();
   });
 
@@ -225,11 +225,11 @@ describe("DesktopShell sidebar trigger", () => {
     });
 
     const mainTopBar = container.querySelector('[data-slot="main-top-bar"]');
-    expect(mainTopBar).toHaveStyle({ paddingLeft: "144px" });
+    expect(mainTopBar).toHaveStyle({ paddingLeft: "152px" });
     expect(mainTopBar).not.toHaveAttribute("data-titlebar-overlay");
 
     act(() => onFullScreen?.(true));
-    expect(mainTopBar).toHaveStyle({ paddingLeft: "68px" });
+    expect(mainTopBar).toHaveStyle({ paddingLeft: "76px" });
     unmount();
 
     const winRender = renderShell({
@@ -238,7 +238,7 @@ describe("DesktopShell sidebar trigger", () => {
       onFullScreenChanged: () => () => {},
     });
     const winTopBar = winRender.container.querySelector('[data-slot="main-top-bar"]');
-    expect(winTopBar).toHaveStyle({ paddingLeft: "68px" });
+    expect(winTopBar).toHaveStyle({ paddingLeft: "76px" });
     expect(winTopBar).toHaveAttribute("data-titlebar-overlay", "true");
   });
 
@@ -279,7 +279,7 @@ describe("DesktopShell sidebar trigger", () => {
       });
 
       const canvas = container.querySelector('[data-slot="main-canvas"]');
-      expect(canvas).toHaveClass("mb-2", "md:mb-0");
+      expect(canvas).toHaveClass("mb-2", "md:mb-0", "ring-hairline", "ring-page-border");
       expect(canvas).not.toHaveClass("md:pointer-coarse:mb-2");
 
       act(() => {

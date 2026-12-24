@@ -25,6 +25,8 @@ export type TabActorType = "agent" | "member" | "squad";
  */
 export type LightsoftPageKey = "limits" | "secrets";
 
+const INBOX_VIEWS = ["inbox", "waiting", "snoozed", "archived"] as const;
+
 export type TabSubject =
   /** A collection or tool page with no specific resource. */
   | { kind: "page"; page: WorkspacePageKey }
@@ -52,10 +54,10 @@ export type TabSubject =
   | { kind: "attachment"; id: string; filename: string | null }
   /**
    * The Inbox container; `selectedKey` is the `?issue=` selection or null,
-   * `view` the `?view=` tab: the live Inbox, Snoozed, or Archived (each its
-   * own list/cache).
+   * `view` the `?view=` tab: the live Inbox, Waiting, Snoozed, or Archived
+   * (each its own list/cache).
    */
-  | { kind: "inbox"; selectedKey: string | null; view: "inbox" | "snoozed" | "archived" }
+  | { kind: "inbox"; selectedKey: string | null; view: (typeof INBOX_VIEWS)[number] }
   /** The Chat container; `sessionId` is the `?session=` selection or null. */
   | { kind: "chat"; sessionId: string | null }
   /** A creation flow that has not produced a resource yet. */
@@ -121,7 +123,7 @@ export function parseTabSubject(url: string): TabSubject {
       return {
         kind: "inbox",
         selectedKey: query.get("issue") || null,
-        view: query.get("view") === "archived" ? "archived" : query.get("view") === "snoozed" ? "snoozed" : "inbox",
+        view: INBOX_VIEWS.find((view) => view === query.get("view")) ?? "inbox",
       };
     case "chat":
       return { kind: "chat", sessionId: query.get("session") || null };

@@ -122,6 +122,8 @@ vi.mock("@multica/core/api", () => ({
     cancelTaskById: vi.fn(),
     clearQueuedChatTasks: vi.fn(),
     prioritizeQueuedChatTask: vi.fn(),
+    reorderQueuedChatTasks: vi.fn(),
+    updateQueuedChatTask: vi.fn(),
   },
   // Names the 403 that a revoked invoke permission raises (MUL-4525); plain
   // failures have no reason code.
@@ -155,12 +157,24 @@ vi.mock("@multica/core/chat", () => ({
     { getState: () => h.store },
   ),
 }));
+vi.mock("@multica/core/navigation", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@multica/core/navigation")>();
+  return {
+    ...actual,
+    useV1SidebarPrefs: () => ({ ...actual.DEFAULT_V1_SIDEBAR_PREFS, loaded: false }),
+    useV1SidebarActions: () => ({ addAgent: vi.fn(), removeAgent: vi.fn(), reorderAgents: vi.fn() }),
+  };
+});
 vi.mock("@multica/core/realtime", () => ({
   removeChatMessageFromCaches: h.removeFromCaches,
 }));
-vi.mock("@multica/core/logger", () => ({
-  createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
-}));
+vi.mock("@multica/core/logger", () => {
+  const noop = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+  return {
+    createLogger: () => noop,
+    noopLogger: noop,
+  };
+});
 vi.mock("../../i18n", () => ({ useT: () => ({ t: () => "x" }) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
@@ -1044,6 +1058,70 @@ describe("useChatController queued task actions", () => {
       pending,
     );
   });
+
+  it("persists adjacent queue reorder and rolls back on conflict", async () => {
+    const pending: ChatPendingTask = {
+      task_id: "task-active",
+      status: "running",
+      queued_tasks: [
+        { task_id: "q1", status: "queued", content: "First", created_at: "2026-07-01T00:00:01Z" },
+        { task_id: "q2", status: "queued", content: "Second", created_at: "2026-07-01T00:00:02Z" },
+      ],
+    };
+    h.queryClient.getQueryData.mockReturnValue(pending);
+    vi.mocked(api.reorderQueuedChatTasks).mockResolvedValue({
+      queued_tasks: [pending.queued_tasks![1]!, pending.queued_tasks![0]!],
+    });
+    const result = setup("sA", [sA], [agentA], pending);
+
+    await act(async () => {
+      await result.current.handleMoveQueuedTask("q2", "up");
+    });
+
+    expect(api.reorderQueuedChatTasks).toHaveBeenCalledWith("sA", ["q2", "q1"]);
+
+    vi.mocked(api.reorderQueuedChatTasks).mockRejectedValueOnce(new Error("conflict"));
+    await act(async () => {
+      await result.current.handleMoveQueuedTask("q1", "down");
+    });
+
+    expect(h.queryClient.setQueryData).toHaveBeenLastCalledWith(expect.anything(), pending);
+  });
+
+  it("updates a queued task in place without cancelling or touching draft restores", async () => {
+    const pending: ChatPendingTask = {
+      task_id: "task-active",
+      status: "running",
+      queued_tasks: [
+        { task_id: "q1", status: "queued", content: "Original", created_at: "2026-07-01T00:00:01Z" },
+      ],
+    };
+    h.queryClient.getQueryData.mockReturnValue(pending);
+    vi.mocked(api.updateQueuedChatTask).mockResolvedValue({
+      task_id: "q1",
+      status: "queued",
+      content: "Revised in place",
+      created_at: "2026-07-01T00:00:01Z",
+    });
+    const result = setup("sA", [sA], [agentA], pending);
+
+    let ok = false;
+    await act(async () => {
+      ok = await result.current.handleUpdateQueuedTask("q1", "Revised in place");
+    });
+
+    expect(ok).toBe(true);
+    expect(api.updateQueuedChatTask).toHaveBeenCalledWith("sA", "q1", "Revised in place");
+    expect(api.cancelTaskById).not.toHaveBeenCalled();
+
+    vi.mocked(api.updateQueuedChatTask).mockRejectedValueOnce(new Error("claimed"));
+    await act(async () => {
+      ok = await result.current.handleUpdateQueuedTask("q1", "Too late");
+    });
+
+    expect(ok).toBe(false);
+    expect(h.queryClient.setQueryData).toHaveBeenLastCalledWith(expect.anything(), pending);
+  });
 });
 
 // MUL-4360 mount race: `activeSessionId` is persisted, so on a bare `/chat`
@@ -1620,7 +1698,6 @@ describe("useChatController.handleSend — chat model selection", () => {
   const opus = { model: "claude-opus-4-1", thinking_level: "high" };
 
   beforeEach(() => {
-    useChatModelSelectionDraftStore.setState({ drafts: {} });
     h.queryClient.setQueryData.mockClear();
     h.createSessionMutate.mockClear();
     h.createSessionMutate.mockResolvedValue({ id: "new-session" });
@@ -1635,6 +1712,10 @@ describe("useChatController.handleSend — chat model selection", () => {
     h.agents = [agentA];
   });
 
+  afterEach(() => {
+    useChatModelSelectionDraftStore.setState({ drafts: {} });
+  });
+
   async function sendFrom(activeSessionId: string | null, options?: ChatSendOptions) {
     h.store.activeSessionId = activeSessionId;
     const { result } = renderHook(() => useChatController());
@@ -1645,14 +1726,16 @@ describe("useChatController.handleSend — chat model selection", () => {
     return sent;
   }
 
-  it("preserves queue order and workspace when sending a model draft and records it once accepted", async () => {
+  it("preserves the quote, queue order and workspace when sending a model draft", async () => {
     useChatModelSelectionDraftStore.getState().setDraft("sA", opus);
+    const quotedMessage = { id: "m1", role: "assistant", content: "Plan A" } as const;
 
-    await sendFrom("sA", { queue: true, preserveOrder: true });
+    await sendFrom("sA", { queue: true, preserveOrder: true, quotedMessage });
 
     expect(api.sendChatMessage).toHaveBeenCalledWith("sA", "hello", undefined, {
       queue: true,
       preserveOrder: true,
+      quotedMessage,
       workspace: { workspaceId: "ws-1" },
     }, opus);
     expect(h.queryClient.setQueryData).toHaveBeenCalledWith(
@@ -1660,6 +1743,29 @@ describe("useChatController.handleSend — chat model selection", () => {
       opus,
     );
     expect(useChatModelSelectionDraftStore.getState().drafts).toEqual({});
+  });
+
+  it("keeps each queued send's selection and leaves a newer unsent draft alone", async () => {
+    const result = setup("sA", [sA], [agentA], {
+      task_id: "running-task",
+      status: "running",
+      supports_queue: true,
+    });
+    const { setDraft } = useChatModelSelectionDraftStore.getState();
+    const second = { ...opus, thinking_level: "medium" };
+    const unsent = { ...opus, thinking_level: "low" };
+
+    await act(async () => {
+      setDraft("sA", opus);
+      const firstSend = result.current.handleSend("first", undefined, undefined, [], { queue: true });
+      setDraft("sA", second);
+      const secondSend = result.current.handleSend("second", undefined, undefined, [], { queue: true });
+      setDraft("sA", unsent);
+      await Promise.all([firstSend, secondSend]);
+    });
+
+    expect(vi.mocked(api.sendChatMessage).mock.calls.map((args) => args[4])).toEqual([opus, second]);
+    expect(useChatModelSelectionDraftStore.getState().drafts).toEqual({ sA: unsent });
   });
 
   it("carries a new chat's per-agent draft into the session it creates", async () => {
@@ -1708,5 +1814,175 @@ describe("useChatController.handleSend — chat model selection", () => {
 
     expect(await sendFrom("sA")).toBe(false);
     expect(useChatModelSelectionDraftStore.getState().drafts).toEqual({ sA: opus });
+  });
+});
+
+describe("useChatController queue clear ordering & new-session stop rollback", () => {
+  beforeEach(() => {
+    vi.mocked(api.sendChatMessage).mockReset();
+    vi.mocked(api.clearQueuedChatTasks).mockReset();
+    vi.mocked(api.cancelTaskById).mockReset();
+    h.queryClient.getQueryData.mockReset();
+    h.createSessionMutate.mockReset();
+    h.createSessionMutate.mockImplementation(async () => ({ id: "new-session" }));
+    h.store.setActiveSession.mockClear();
+  });
+
+  it("serializes Clear all after an in-flight queued send and cancels waiting queued items", async () => {
+    const runningTask: ChatPendingTask = {
+      task_id: "task-active",
+      status: "running",
+      supports_queue: true,
+      can_supplement: false,
+      queued_tasks: [],
+    };
+    const session = makeSession({ id: "s-queue", agent_id: "agent-a" });
+    const result = setup("s-queue", [session], [agentA], runningTask);
+
+    const serverQueue: string[] = [];
+    const events: string[] = [];
+    let resolveFirstSend!: () => void;
+
+    vi.mocked(api.sendChatMessage).mockImplementation(async (_sid, content) => {
+      events.push(`send:start:${content}`);
+      if (content === "First queued") {
+        await new Promise<void>((resolve) => {
+          resolveFirstSend = resolve;
+        });
+      }
+      serverQueue.push(content);
+      events.push(`send:done:${content}`);
+      return {
+        message_id: `msg-${content}`,
+        task_id: `task-${content}`,
+        created_at: "2026-12-21T00:00:01Z",
+        queued: true,
+        supports_queue: true,
+      };
+    });
+    vi.mocked(api.clearQueuedChatTasks).mockImplementation(async () => {
+      events.push("clear:server");
+      serverQueue.length = 0;
+      return { cleared: 1 } as never;
+    });
+
+    const commitFirst = vi.fn();
+    const commitSecond = vi.fn();
+
+    let p1!: Promise<boolean>;
+    let p2!: Promise<boolean>;
+    let pClear!: Promise<void>;
+
+    act(() => {
+      p1 = result.current.handleSend("First queued", undefined, commitFirst, [], { queue: true });
+      p2 = result.current.handleSend("Second queued", undefined, commitSecond, [], { queue: true });
+      pClear = result.current.handleClearQueuedTasks();
+    });
+
+    // Clear all MUST NOT hit the server while First queued is still in flight.
+    expect(vi.mocked(api.clearQueuedChatTasks)).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveFirstSend();
+      await Promise.all([p1, p2, pClear]);
+    });
+
+    expect(vi.mocked(api.sendChatMessage)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.clearQueuedChatTasks)).toHaveBeenCalledTimes(1);
+    expect(serverQueue).toEqual([]);
+    expect(events).toEqual([
+      "send:start:First queued",
+      "send:done:First queued",
+      "clear:server",
+    ]);
+    expect(commitFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ suppressLocalRollback: true }),
+    );
+    expect(commitSecond).toHaveBeenCalledWith(
+      expect.objectContaining({ suppressLocalRollback: true }),
+    );
+  });
+
+  it("leaves local rollback enabled when stopping a brand-new chat before ensureSession resolves", async () => {
+    let resolveSession!: (val: { id: string }) => void;
+    h.createSessionMutate.mockImplementation(
+      () => new Promise<{ id: string }>((resolve) => {
+        resolveSession = resolve;
+      }),
+    );
+
+    const result = setup(null, [], [agentA]);
+    const commitInput = vi.fn();
+    let sendPromise!: Promise<boolean>;
+
+    act(() => {
+      sendPromise = result.current.handleSend("First message on new chat", undefined, commitInput);
+    });
+    act(() => {
+      result.current.handleStop();
+    });
+
+    let accepted: boolean | undefined;
+    await act(async () => {
+      resolveSession({ id: "created-late" });
+      accepted = await sendPromise;
+    });
+
+    expect(accepted).toBe(false);
+    expect(vi.mocked(api.sendChatMessage)).not.toHaveBeenCalled();
+    expect(vi.mocked(api.cancelTaskById)).not.toHaveBeenCalled();
+    // No server restore exists -> commitInput must NOT suppress ChatInput's local draft rollback.
+    expect(commitInput).not.toHaveBeenCalledWith(
+      expect.objectContaining({ suppressLocalRollback: true }),
+    );
+  });
+
+  it("suppresses local rollback once sendChatMessage reached the server and deferred cancel runs", async () => {
+    let resolveSend!: () => void;
+    vi.mocked(api.sendChatMessage).mockImplementation(async () => {
+      await new Promise<void>((resolve) => {
+        resolveSend = resolve;
+      });
+      return {
+        message_id: "m-new-1",
+        task_id: "task-new-1",
+        created_at: "2026-12-21T00:00:01Z",
+        supports_queue: true,
+      };
+    });
+    vi.mocked(api.cancelTaskById).mockResolvedValue({
+      cancelled_chat_message: {
+        chat_session_id: "new-session",
+        message_id: "m-new-1",
+        content: "First message on new chat",
+        restore_to_input: true,
+      },
+    } as never);
+
+    const result = setup(null, [], [agentA]);
+    const commitInput = vi.fn();
+    let sendPromise!: Promise<boolean>;
+
+    act(() => {
+      sendPromise = result.current.handleSend("First message on new chat", undefined, commitInput);
+    });
+    // Wait for createSessionMutate to settle so sendChatMessage is in flight.
+    await waitFor(() => expect(vi.mocked(api.sendChatMessage)).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      result.current.handleStop();
+    });
+
+    let accepted: boolean | undefined;
+    await act(async () => {
+      resolveSend();
+      accepted = await sendPromise;
+    });
+
+    expect(accepted).toBe(false);
+    expect(vi.mocked(api.cancelTaskById)).toHaveBeenCalledTimes(1);
+    expect(commitInput).toHaveBeenCalledWith(
+      expect.objectContaining({ suppressLocalRollback: true }),
+    );
   });
 });

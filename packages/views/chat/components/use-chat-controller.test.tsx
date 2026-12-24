@@ -1698,6 +1698,8 @@ describe("useChatController.handleSend — chat model selection", () => {
   const opus = { model: "claude-opus-4-1", thinking_level: "high" };
 
   beforeEach(() => {
+    h.pendingTask = null;
+    h.queryClient.getQueryData.mockReset();
     h.queryClient.setQueryData.mockClear();
     h.createSessionMutate.mockClear();
     h.createSessionMutate.mockResolvedValue({ id: "new-session" });

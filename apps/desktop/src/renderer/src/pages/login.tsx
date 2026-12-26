@@ -5,6 +5,12 @@ import { useT } from "@multica/views/i18n";
 
 export function DesktopLoginPage() {
   const { t } = useT("auth");
+  // This window cannot use passkeys, so a sign-in that needs one continues in
+  // the browser. Saying it is a passkey sign-in keeps the browser from handing
+  // back a session it already has for what may be another account.
+  const handlePasskeyLogin = () => {
+    void window.desktopAPI.startBrowserLogin({ method: "passkey" });
+  };
 
   return (
     <div className="flex h-screen flex-col">
@@ -20,6 +26,7 @@ export function DesktopLoginPage() {
         // Lightsoft fork (LIGH-257): no Google button. The team server has no
         // Google OAuth, so it only opened the browser login; the email code
         // signs in here directly.
+        onBrowserLogin={handlePasskeyLogin}
       />
     </div>
   );

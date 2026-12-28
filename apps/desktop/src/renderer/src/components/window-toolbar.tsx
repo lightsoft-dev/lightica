@@ -174,10 +174,12 @@ function HistoryMenuItem({
   );
 }
 
-export function WindowToolbar() {
+export function WindowHistoryButtons({
+  gapClassName = "gap-2",
+}: {
+  gapClassName?: string;
+} = {}) {
   const { t } = useT("layout");
-  const shell = useAppShell();
-  const { toolbarLeadingInset, toolbarWidth } = useWindowChrome();
   const {
     canGoBack,
     canGoForward,
@@ -240,7 +242,7 @@ export function WindowToolbar() {
       ? t(($) => $.window.forward_history)
       : t(($) => $.window.back_history);
   const navButtonClassName =
-    "flex size-7 items-center justify-center rounded-md text-faint-foreground transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-30 motion-reduce:transition-none";
+    "flex size-7 items-center justify-center rounded-md text-faint-foreground transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-30 motion-reduce:transition-none [-webkit-app-region:no-drag]";
 
   const selectHistoryIndex = useCallback(
     (index: number) => {
@@ -251,24 +253,12 @@ export function WindowToolbar() {
   );
 
   return (
-    <div
-      data-slot="window-toolbar"
-      data-mc="window-toolbar"
-      className="fixed left-0 top-0 z-30 flex h-10 shrink-0 items-center pr-3 transition-[padding-left,width] duration-150 ease-ui-out motion-reduce:transition-none"
-      style={
-        {
-          WebkitAppRegion: "drag",
-          width: toolbarWidth,
-          paddingLeft: toolbarLeadingInset,
-        } as React.CSSProperties
-      }
-    >
+    <>
       <div
-        className="flex items-center gap-2"
+        className={`flex items-center ${gapClassName}`}
         style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
       >
         <Tooltip
-          // Stays shut while a history menu is open over the same button.
           open={tooltip === "back" && menu === null}
           onOpenChange={(open) => setTooltip(open ? "back" : null)}
         >
@@ -358,19 +348,6 @@ export function WindowToolbar() {
             <span className="text-muted-foreground">{t(($) => $.window.hold_for_history)}</span>
           </TooltipContent>
         </Tooltip>
-        <SidebarTrigger
-          className="size-7 text-faint-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          shortcut={<ActionShortcutKeycaps action="toggleSidebar" />}
-          onClick={
-            shell
-              ? (event) => {
-                  event.preventDefault();
-                  shell.toggleNav();
-                }
-              : undefined
-          }
-          style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
-        />
       </div>
 
       <DropdownMenu
@@ -404,6 +381,46 @@ export function WindowToolbar() {
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+    </>
+  );
+}
+
+export function WindowToolbar() {
+  const shell = useAppShell();
+  const { toolbarLeadingInset, toolbarWidth } = useWindowChrome();
+
+  return (
+    <div
+      data-slot="window-toolbar"
+      data-mc="window-toolbar"
+      className="fixed left-0 top-0 z-30 flex h-10 shrink-0 items-center pr-3 transition-[padding-left,width] duration-150 ease-ui-out motion-reduce:transition-none"
+      style={
+        {
+          WebkitAppRegion: "drag",
+          width: toolbarWidth,
+          paddingLeft: toolbarLeadingInset,
+        } as React.CSSProperties
+      }
+    >
+      <div
+        className="flex items-center gap-2"
+        style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+      >
+        <WindowHistoryButtons />
+        <SidebarTrigger
+          className="size-7 text-faint-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          shortcut={<ActionShortcutKeycaps action="toggleSidebar" />}
+          onClick={
+            shell
+              ? (event) => {
+                  event.preventDefault();
+                  shell.toggleNav();
+                }
+              : undefined
+          }
+          style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+        />
+      </div>
     </div>
   );
 }

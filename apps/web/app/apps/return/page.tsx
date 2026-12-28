@@ -12,13 +12,18 @@ import {
 import { Button } from "@multica/ui/components/ui/button";
 import { useT } from "@multica/views/i18n";
 import {
+  confirmDesktopInstallation,
+  isDesktopOS,
+} from "@multica/core/desktop-handoff";
+import { detectWebOS } from "@/platform/client-os";
+import {
   buildDesktopAppConnectCallbackUrl,
   OPEN_DESKTOP_FALLBACK_URL,
 } from "./desktop-handoff";
 
 /**
  * `/apps/return` — browser landing page after an app OAuth flow started from
- * Desktop finishes. Automatically hands control back via `multica://apps/callback`
+ * Desktop finishes. Automatically hands control back via `lightica://apps/callback`
  * without requiring a web session, and keeps a manual button if the browser
  * blocks or dismisses the automatic protocol prompt.
  */
@@ -34,6 +39,10 @@ function AppConnectReturnContent() {
   useEffect(() => {
     if (!deepLink || launchedRef.current === deepLink) return;
     launchedRef.current = deepLink;
+    const os = detectWebOS();
+    if (isDesktopOS(os)) {
+      confirmDesktopInstallation({ os, source: "desktop_login" });
+    }
     window.location.href = deepLink;
   }, [deepLink]);
 

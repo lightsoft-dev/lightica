@@ -3,7 +3,7 @@ import { FEATURE_LOCKED_CODE } from "@multica/core/billing";
 const APP_SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]{0,127}$/i;
 const CONNECT_FAILED = "composio_connect_failed";
 
-export const OPEN_DESKTOP_FALLBACK_URL = "multica://open";
+export const OPEN_DESKTOP_FALLBACK_URL = "lightica://open";
 
 /** Same-origin relative app path (mirrors server composio.SafeReturnPath). */
 export function isSafeReturnPath(value: string): boolean {
@@ -17,7 +17,7 @@ export function isSafeReturnPath(value: string): boolean {
 }
 
 /**
- * Build the `multica://apps/callback` deep link from `/apps/return` query
+ * Build the `lightica://apps/callback` deep link from `/apps/return` query
  * params. Returns null when no recognized connect outcome is present so a
  * stray visit does not launch an empty callback.
  */
@@ -51,5 +51,5 @@ export function buildDesktopAppConnectCallbackUrl(
     params.set("return_to", returnTo);
   }
 
-  return `multica://apps/callback?${params.toString()}`;
+  return `lightica://apps/callback?${params.toString()}`;
 }

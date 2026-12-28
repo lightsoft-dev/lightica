@@ -118,6 +118,19 @@ func TestLightsoftCloudflareAccessLoginExistingUser(t *testing.T) {
 	}
 }
 
+func TestLightsoftCloudflareAccessLoginRequiresRegularSignInForTwoFactor(t *testing.T) {
+	enableTwoFactor(t)
+	outbox := captureAccountEmails(t)
+	userID, email := newTwoFactorUser(t)
+	enrollTwoFactor(t, outbox, userID)
+	mint := useCFAccessTestKey(t)
+	var out LoginResponse
+	resp := testutil.Call(t, testHandler.LightsoftCloudflareAccessLogin, cfAccessLoginRequest(mint(email))).Want(http.StatusForbidden).JSON(&out)
+	if out.Token != "" || hasAuthCookie(resp) {
+		t.Fatal("Access auto-login issued a session before two-step verification")
+	}
+}
+
 func TestLightsoftCloudflareAccessLoginNewEmailNeedsInvitation(t *testing.T) {
 	mint := useCFAccessTestKey(t)
 	for _, invited := range []bool{false, true} {

@@ -27,13 +27,13 @@ function renderPage() {
 }
 
 describe("buildDesktopAppConnectCallbackUrl", () => {
-  it("builds a multica://apps/callback URL for connected apps with return_to", () => {
+  it("builds a lightica://apps/callback URL for connected apps with return_to", () => {
     const params = new URLSearchParams({
       app_connected: "Gmail",
       return_to: "/acme/apps",
     });
     expect(buildDesktopAppConnectCallbackUrl(params)).toBe(
-      "multica://apps/callback?app_connected=gmail&return_to=%2Facme%2Fapps",
+      "lightica://apps/callback?app_connected=gmail&return_to=%2Facme%2Fapps",
     );
   });
 
@@ -44,7 +44,7 @@ describe("buildDesktopAppConnectCallbackUrl", () => {
       return_to: "//evil.example/x",
     });
     expect(buildDesktopAppConnectCallbackUrl(params)).toBe(
-      "multica://apps/callback?app_connect_error=mobbin&app_connect_error_reason=feature_locked",
+      "lightica://apps/callback?app_connect_error=mobbin&app_connect_error_reason=feature_locked",
     );
   });
 
@@ -86,7 +86,7 @@ describe("AppConnectReturnPage", () => {
     renderPage();
 
     const expected =
-      "multica://apps/callback?app_connected=gmail&return_to=%2Facme%2Fissues%2FMUL-10830";
+      "lightica://apps/callback?app_connected=gmail&return_to=%2Facme%2Fissues%2FMUL-10830";
     await waitFor(() => {
       expect(hrefSetter).toHaveBeenCalledWith(expected);
     });
@@ -104,7 +104,7 @@ describe("AppConnectReturnPage", () => {
     expect(hrefSetter).toHaveBeenLastCalledWith(expected);
   });
 
-  it("does not auto-launch without valid params and falls back to multica://open on click", () => {
+  it("does not auto-launch without valid params and falls back to lightica://open on click", () => {
     renderPage();
 
     expect(hrefSetter).not.toHaveBeenCalled();

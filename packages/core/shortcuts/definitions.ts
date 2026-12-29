@@ -125,6 +125,8 @@ export const SHORTCUT_ACTIONS: readonly ShortcutActionDefinition[] = [
     id: "toggleRightSidebar",
     category: "general",
     defaultShortcut: primary("/"),
+    // `useRightSidebarShortcut` runs Command/Control chords inside editors too.
+    // This stays false so saved plain-key bindings remain valid outside them.
     allowInEditable: false,
   },
   // Shift+W cycles page reading width (Standard -> Wide -> Full) across
@@ -405,16 +407,15 @@ export function isShortcutModifierKey(key: unknown): boolean {
   return typeof key === "string" && MODIFIER_KEYS.has(key);
 }
 
-function chordFromEvent(
+function chordWithEventModifiers(
+  key: string | null,
   event: KeyboardEvent,
   platform: ShortcutPlatform,
-  physicalKeys: boolean,
 ): ShortcutChord | null {
   const mac = platform === "macos";
   // Firefox on macOS reports Option as AltGraph; elsewhere AltGraph means the
   // key is typing a character, not forming a chord.
   if (!mac && event.getModifierState?.("AltGraph")) return null;
-  const key = eventKey(event, platform, physicalKeys);
   if (!key) return null;
   return createShortcutChord(key, {
     primary: mac ? event.metaKey : event.ctrlKey,
@@ -425,12 +426,21 @@ function chordFromEvent(
   });
 }
 
+/** Match the held modifiers before the action key is pressed. */
+export function shortcutModifiersMatchEvent(
+  shortcut: ShortcutChord,
+  event: KeyboardEvent,
+  platform: ShortcutPlatform = getShortcutPlatform(),
+): boolean {
+  return shortcutChordEquals(shortcut, chordWithEventModifiers(shortcut.key, event, platform));
+}
+
 /** Convert a key event into a platform-aware, structured chord. */
 export function shortcutFromEvent(
   event: KeyboardEvent,
   platform: ShortcutPlatform = getShortcutPlatform(),
 ): ShortcutChord | null {
-  return chordFromEvent(event, platform, true);
+  return chordWithEventModifiers(eventKey(event, platform, true), event, platform);
 }
 
 export function shortcutChordEquals(
@@ -476,7 +486,7 @@ export function shortcutMatchesEvent(
   }
   // Chords recorded before they were named by physical key persisted the typed
   // character (⌘⌥G as "©", E under Korean input as "ㄷ") and must keep firing.
-  const composedShortcut = chordFromEvent(event, platform, false);
+  const composedShortcut = chordWithEventModifiers(eventKey(event, platform, false), event, platform);
   return composedShortcut !== null && shortcutChordEquals(shortcut, composedShortcut);
 }
 
@@ -702,6 +712,14 @@ function hasShortcutModifier(shortcut: ShortcutChord): boolean {
 function hasCommandModifier(shortcut: ShortcutChord): boolean {
   const { modifiers } = shortcut;
   return modifiers.primary || modifiers.control || modifiers.meta;
+}
+
+/**
+ * Whether a chord can run while the caret is in a field: Command/Control chords
+ * never type a character, while plain, Shift and Option/Alt ones may.
+ */
+export function isShortcutSafeInEditable(shortcut: ShortcutChord | null): boolean {
+  return shortcut !== null && !shortcut.then && hasCommandModifier(shortcut);
 }
 
 /**

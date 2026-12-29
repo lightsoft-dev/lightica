@@ -153,10 +153,10 @@ func (s *Service) loadRun(ctx context.Context, taskID string) (*run, error) {
 		return nil, ErrNoLongerAllowed
 	}
 	// The gateway authenticates with its own run token, not through the API
-	// auth middleware, so ACCESS_ALLOWED_EMAILS is applied to the person the
-	// run acts for here.
+	// auth middleware, so the account state and ACCESS_ALLOWED_EMAILS are
+	// checked here for the person the run acts for.
 	if task.OriginatorUserID.Valid {
-		if err := auth.CheckUserAccess(ctx, util.UUIDToString(task.OriginatorUserID), ""); err != nil {
+		if err := auth.CheckAccountAccess(ctx, util.UUIDToString(task.OriginatorUserID), ""); err != nil {
 			return nil, err
 		}
 	}
@@ -673,6 +673,9 @@ func parseRequestedScopes(raw string) []string {
 
 func (s *Service) toolRequestConnection(ctx context.Context, rn *run, slug, summary, rawScopes string) map[string]any {
 	slug = NormalizeSlug(slug)
+	if s.IsDisabledBuiltinApp(slug) {
+		return textResult(fmt.Sprintf("%s is not configured on this server; do not retry, tell the person who started this run.", appLabel(slug)), true)
+	}
 	app, ok := rn.apps[slug]
 	if !ok {
 		return s.requestNewApp(ctx, rn, slug, summary)
@@ -754,10 +757,16 @@ func (s *Service) requestNewApp(ctx context.Context, rn *run, slug, summary stri
 		"End your turn now; %s", slug, util.UUIDToString(req.ID), followUp), false)
 }
 
-// knownToolkit reports whether slug names a real app: a curated one, or one
-// the provider lists tools for.
+// knownToolkit reports whether slug names a real app: an enabled built-in
+// app, a curated Composio app, or one the provider lists tools for.
 func (s *Service) knownToolkit(ctx context.Context, slug string) (bool, error) {
+	if s.IsDisabledBuiltinApp(slug) {
+		return false, nil
+	}
 	if s.IsCLIApp(slug) {
+		return true, nil
+	}
+	if _, ok := s.RemoteApp(slug); ok {
 		return true, nil
 	}
 	if _, ok := Curated(slug); ok {

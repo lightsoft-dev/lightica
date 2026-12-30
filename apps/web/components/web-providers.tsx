@@ -75,6 +75,7 @@ export function WebProviders({
   apiBaseUrl,
   wsUrl,
   devToolbarApiUrl,
+  posthogProxyPath,
 }: {
   children: React.ReactNode;
   locale: SupportedLocale;
@@ -82,6 +83,8 @@ export function WebProviders({
   wsUrl?: string;
   /** Set only when the dev toolbar is enabled; the backend it reports. */
   devToolbarApiUrl?: string;
+  /** First-party PostHog reverse proxy path when enabled for this host. */
+  posthogProxyPath?: string;
 }) {
   const cookieAuth = !hasLegacyToken();
   const syncUserLocale = useUserLocaleSyncEnabled();
@@ -114,6 +117,7 @@ export function WebProviders({
             resources={resources}
             localeAdapter={localeAdapter}
             syncUserLocale={syncUserLocale}
+            posthogProxyPath={posthogProxyPath}
           >
             <WebNavigationProvider>
               <WebScrollRestorationProvider>{children}</WebScrollRestorationProvider>

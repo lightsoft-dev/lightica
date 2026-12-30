@@ -66,8 +66,8 @@ func (h *Handler) LightsoftCloudflareAccessLogin(w http.ResponseWriter, r *http.
 
 	user, isNew, err := h.findOrCreateUser(r.Context(), identity.Email)
 	if err != nil {
-		if errors.Is(err, auth.ErrTemporarilyDisabledUser) {
-			writeErrorCode(w, http.StatusForbidden, cfAccessCodeDisabled, auth.TemporarilyDisabledUserError)
+		if errors.Is(err, auth.ErrAccountSuspended) {
+			writeErrorCode(w, http.StatusForbidden, cfAccessCodeDisabled, auth.AccountSuspendedError)
 			return
 		}
 		var signupErr SignupError
@@ -87,19 +87,28 @@ func (h *Handler) LightsoftCloudflareAccessLogin(w http.ResponseWriter, r *http.
 		obsmetrics.RecordEvent(h.Analytics, h.Metrics, analytics.Signup(uuidToString(user.ID), user.Email, signupSourceFromRequest(r)))
 	}
 
-	// Same session issuance as VerifyCode; kept here so the fork does not
-	// reshape an upstream handler.
-	tokenString, err := h.issueJWT(user)
+	// Access auto-login cannot complete the second step. Leave enrolled
+	// accounts on the regular login form, which supports every method.
+	enabled, ok := h.twoFactorEnabled(w, r, user.ID)
+	if !ok {
+		return
+	}
+	if enabled {
+		writeError(w, http.StatusForbidden, "use the sign-in form for two-step verification")
+		return
+	}
+
+	cookieToken, tokenString, err := h.issueLoginSessions(user)
 	if err != nil {
-		if errors.Is(err, auth.ErrTemporarilyDisabledUser) {
-			writeErrorCode(w, http.StatusForbidden, cfAccessCodeDisabled, auth.TemporarilyDisabledUserError)
+		if errors.Is(err, auth.ErrAccountSuspended) {
+			writeErrorCode(w, http.StatusForbidden, cfAccessCodeDisabled, auth.AccountSuspendedError)
 			return
 		}
 		slog.Warn("cloudflare access login failed", append(logger.RequestAttrs(r), "error", err, "email", identity.Email)...)
 		writeError(w, http.StatusInternalServerError, "failed to generate token")
 		return
 	}
-	if err := auth.SetAuthCookies(w, tokenString); err != nil {
+	if err := auth.SetAuthCookies(w, cookieToken); err != nil {
 		slog.Warn("failed to set auth cookies", "error", err)
 	}
 	if h.CFSigner != nil {

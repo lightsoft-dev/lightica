@@ -27,13 +27,13 @@ function renderPage() {
 }
 
 describe("buildDesktopAppConnectCallbackUrl", () => {
-  it("builds a multica://apps/callback URL for connected apps with return_to", () => {
+  it("builds a lightica://apps/callback URL for connected apps with return_to", () => {
     const params = new URLSearchParams({
       app_connected: "Gmail",
       return_to: "/acme/apps",
     });
     expect(buildDesktopAppConnectCallbackUrl(params)).toBe(
-      "multica://apps/callback?app_connected=gmail&return_to=%2Facme%2Fapps",
+      "lightica://apps/callback?app_connected=gmail&return_to=%2Facme%2Fapps",
     );
   });
 
@@ -44,7 +44,7 @@ describe("buildDesktopAppConnectCallbackUrl", () => {
       return_to: "//evil.example/x",
     });
     expect(buildDesktopAppConnectCallbackUrl(params)).toBe(
-      "multica://apps/callback?app_connect_error=mobbin&app_connect_error_reason=feature_locked",
+      "lightica://apps/callback?app_connect_error=mobbin&app_connect_error_reason=feature_locked",
     );
   });
 
@@ -67,6 +67,7 @@ describe("AppConnectReturnPage", () => {
     Object.defineProperty(window, "location", {
       configurable: true,
       value: {
+        origin: "https://multica.ai",
         get href() {
           return "https://multica.ai/apps/return";
         },
@@ -86,7 +87,7 @@ describe("AppConnectReturnPage", () => {
     renderPage();
 
     const expected =
-      "multica://apps/callback?app_connected=gmail&return_to=%2Facme%2Fissues%2FMUL-10830";
+      "lightica://apps/callback?app_connected=gmail&return_to=%2Facme%2Fissues%2FMUL-10830";
     await waitFor(() => {
       expect(hrefSetter).toHaveBeenCalledWith(expected);
     });
@@ -104,7 +105,7 @@ describe("AppConnectReturnPage", () => {
     expect(hrefSetter).toHaveBeenLastCalledWith(expected);
   });
 
-  it("does not auto-launch without valid params and falls back to multica://open on click", () => {
+  it("does not auto-launch without valid params and falls back to lightica://open on click", () => {
     renderPage();
 
     expect(hrefSetter).not.toHaveBeenCalled();
@@ -115,5 +116,44 @@ describe("AppConnectReturnPage", () => {
       }),
     );
     expect(hrefSetter).toHaveBeenCalledWith(OPEN_DESKTOP_FALLBACK_URL);
+  });
+
+  it("hands a GitHub grant to Desktop and offers the same confirmation in the browser", async () => {
+    searchParamsState.params = new URLSearchParams({
+      github_grant: "payload.signature",
+      return_to: "/acme/settings?tab=code",
+    });
+
+    renderPage();
+
+    const confirmPath = "/acme/settings?tab=code&github_grant=payload.signature";
+    await waitFor(() => {
+      expect(hrefSetter).toHaveBeenCalledWith(
+        `lightica://open/settings?url=${encodeURIComponent(`https://multica.ai${confirmPath}`)}`,
+      );
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: enAuth.web.desktop_handoff.continue_in_browser,
+      }),
+    );
+    expect(hrefSetter).toHaveBeenLastCalledWith(confirmPath);
+  });
+
+  it("ignores a GitHub grant without a safe return path", () => {
+    searchParamsState.params = new URLSearchParams({
+      github_grant: "payload.signature",
+      return_to: "//evil.example/acme/settings",
+    });
+
+    renderPage();
+
+    expect(hrefSetter).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("button", {
+        name: enAuth.web.desktop_handoff.continue_in_browser,
+      }),
+    ).toBeNull();
   });
 });

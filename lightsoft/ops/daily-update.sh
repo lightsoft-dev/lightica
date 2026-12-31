@@ -622,7 +622,7 @@ check_cli() {
     elif [ "$(readlink "$STANDALONE_CLI")" = "$CLI_HOME/multica" ]; then
       install_cli "$want" "$sa_ver"
     elif [ -z "$sa_ver" ] || newer_than "$prod" "${sa_ver%%-*}"; then
-      cli_lag "\`$STANDALONE_CLI\`가 \`${sa_ver:-?}\`로 운영 v$prod보다 낮음 — \`$CLI_HOME/multica\` 링크로 한 번 바꾸면 이후 자동 갱신(lightsoft/ops/README.md \"CLI\")"
+      cli_lag "\`$STANDALONE_CLI\`가 \`${sa_ver:-?}\`로 운영 v${prod}보다 낮음 — \`$CLI_HOME/multica\` 링크로 한 번 바꾸면 이후 자동 갱신(lightsoft/ops/README.md \"CLI\")"
     else
       log "CLI: $STANDALONE_CLI on \`$sa_ver\` (production v$prod; not a link to $CLI_HOME/multica, left alone)"
     fi
@@ -640,7 +640,7 @@ for r in (d if isinstance(d,list) else d.get("runtimes",[])):
     dev=(r.get("device_info") or "").split(" · ")[0] or str(r.get("daemon_id",""))[:8]
     rows[r.get("daemon_id")]=dev+" `"+v+"`"
 print(", ".join(sorted(set(rows.values()))))' "$prod" 2>/dev/null)"
-  if [ -n "$behind" ]; then notice "운영 v$prod보다 낮은 CLI로 도는 데몬: $behind — 해당 기기에서 CLI 갱신(Lightica는 **지금 업데이트**)"
+  if [ -n "$behind" ]; then notice "운영 v${prod}보다 낮은 CLI로 도는 데몬: $behind — 해당 기기에서 CLI 갱신(Lightica는 **지금 업데이트**)"
   else log "CLI: every online daemon is on v$prod or newer"; fi
 }
 

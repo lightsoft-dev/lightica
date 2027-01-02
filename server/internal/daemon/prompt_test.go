@@ -473,8 +473,8 @@ func TestBuildCommentPromptEmbedsCoalescedComments(t *testing.T) {
 			{ID: "old-2", ThreadID: "root-B", AuthorType: "member", AuthorName: "Bob", Content: "comment in a different thread"},
 		},
 	}, "claude"), []string{
-		"comment old-1 (Alice, 2026-05-28T11:00:00Z)", "[thread root-A]", "> first earlier comment",
-		"comment old-2 (Bob)", "[thread root-B]", "> comment in a different thread",
+		"comment old-1 (Alice, 2026-05-28T11:00:00Z)", "[thread root-A]", "<user-comment>\nfirst earlier comment\n</user-comment>",
+		"comment old-2 (Bob)", "[thread root-B]", "<user-comment>\ncomment in a different thread\n</user-comment>",
 	}, nil)
 }
 

@@ -28,22 +28,25 @@ export const inboxPath = (slug: string, layout: Layout) => `/${slug}/${layout ==
  * `multica_v1` on. The classic choice is the app's own per-user switch, which
  * refs without the 1.0 layout ignore. The 1.0 layout needs the flag: without
  * it the app would quietly come up classic, so that is an error here. Also
- * marks the classic layout's Projects introduction as seen.
+ * marks the classic layout's Projects introduction and the 1.0 layout's tour
+ * as seen.
  */
 export async function layoutStorage(token: string, slug: string, layout: Layout): Promise<Record<string, string>> {
-  const get = async (path: string) => {
+  const request = async (path: string, method = "GET") => {
     const base = process.env.NEXT_PUBLIC_API_URL || `http://localhost:${process.env.PORT || "8080"}`;
-    const response = await fetch(`${base}${path}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!response.ok) throw new Error(`GET ${path} returned ${response.status}`);
+    const response = await fetch(`${base}${path}`, { method, headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) throw new Error(`${method} ${path} returned ${response.status}`);
     return response.json();
   };
   if (layout === "v1") {
-    const workspaces = (await get("/api/workspaces")) as { slug: string; feature_flags?: Record<string, boolean> }[];
+    const workspaces = (await request("/api/workspaces")) as { slug: string; feature_flags?: Record<string, boolean> }[];
     if (!workspaces.find((w) => w.slug === slug)?.feature_flags?.multica_v1) {
       throw new Error("the 1.0 layout needs FF_MULTICA_V1=true in the API's env file; see e2e/perf/README.md");
     }
   }
-  const { id } = (await get("/api/me")) as { id: string };
+  const { id } = (await request("/api/me")) as { id: string };
+  // The one-time 1.0 tour would open over the first Inbox rows and take their clicks.
+  if (layout === "v1") await request("/api/me/layout-tour/seen", "POST");
   const classicByUserId = layout === "classic" ? { [id]: true } : {};
   return {
     multica_v1_layout_override: JSON.stringify({ state: { classicByUserId }, version: 0 }),

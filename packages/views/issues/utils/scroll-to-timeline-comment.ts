@@ -161,6 +161,11 @@ export function scrollToTimelineComment({
   // final alignment immediately, then refine it against the measured reply.
   // A restored reading offset is relative to the top of its row.
   const rowAlign = offset === undefined ? align : "start";
+  let requestedHeight = -1;
+  const requestRow = () => {
+    requestedHeight = container.scrollHeight;
+    virtualizer?.scrollIntoView({ index, align: rowAlign, done: queueLanding });
+  };
   const land = () => {
     if (cancelled) return;
     const el = findAnchor();
@@ -170,7 +175,12 @@ export function scrollToTimelineComment({
       // viewport (MUL-12051).
       const comment = el ?? findComment();
       if (comment) alignTarget(comment, true);
-      if (++mountFrames < 60) rafId = requestAnimationFrame(land);
+      // A request made before the list's spacers reach the document stops at
+      // the document's end. Virtuoso retries only when its rendered range
+      // changes, and a first row that fills the viewport there keeps it the
+      // same, so ask again once the document has grown (MUL-12822).
+      else if (container.scrollHeight !== requestedHeight) requestRow();
+      if (++mountFrames < 60) queueLanding();
       else finish();
       return;
     }
@@ -184,7 +194,7 @@ export function scrollToTimelineComment({
       const current = findAnchor();
       if (!current || current.dataset.virtualThreadMounted === "false") {
         if (++frames >= 30) { finish(); return; }
-        if (!current && !findComment()) virtualizer?.scrollIntoView({ index, align: rowAlign, done: queueLanding });
+        if (!current && !findComment()) requestRow();
         queueLanding();
         return;
       }
@@ -212,9 +222,7 @@ export function scrollToTimelineComment({
   // Request the range in the first landing frame, once it has a viewport.
   rafId = requestAnimationFrame(() => {
     if (cancelled) return;
-    if (!selector || !(findAnchor() ?? findComment())) {
-      virtualizer?.scrollIntoView({ index, align: rowAlign, done: queueLanding });
-    }
+    if (!selector || !(findAnchor() ?? findComment())) requestRow();
     // An already visible range can call done synchronously. Keep one loop.
     cancelAnimationFrame(rafId);
     land();

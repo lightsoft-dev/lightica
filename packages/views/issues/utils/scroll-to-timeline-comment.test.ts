@@ -46,6 +46,42 @@ describe("scrollToTimelineComment", () => {
     stop();
   });
 
+  it("asks for the row again when the list grows after its first request was clamped (MUL-12822)", async () => {
+    const container = document.createElement("div");
+    container.getBoundingClientRect = () => new DOMRect(0, 0, 400, 600);
+    Object.defineProperty(container, "clientHeight", { value: 600 });
+    // The list's spacers are not in the document yet, so it ends far above the target.
+    let scrollHeight = 3000;
+    Object.defineProperty(container, "scrollHeight", { get: () => scrollHeight });
+    document.body.append(container);
+    // Like Virtuoso: it scrolls as far as the document allows, and renders the
+    // row only once the viewport reaches it.
+    const virtualizer = {
+      scrollIntoView: vi.fn(() => { container.scrollTop = Math.min(20_000, scrollHeight - 600); }),
+      scrollToIndex: vi.fn(),
+    };
+    const onMounted = vi.fn();
+    const onComplete = vi.fn();
+    scrollToTimelineComment({
+      container, virtualizer: virtualizer as never, index: 42, commentId: "target", onMounted, onComplete,
+    });
+    await frame();
+    expect(container.scrollTop).toBe(2400);
+
+    scrollHeight = 50_000;
+    for (let i = 0; i < 80 && !onComplete.mock.calls.length; i++) {
+      await frame();
+      if (container.scrollTop === 20_000 && !container.firstChild) container.append(anchor(container, 20_100));
+    }
+
+    expect(onMounted).toHaveBeenCalledTimes(1);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    // 20100 - (600 - 100) / 2: the target, centred.
+    expect(container.scrollTop).toBe(19_850);
+    // Once per document height, not once per frame.
+    expect(virtualizer.scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
   it("follows an anchor that a commit replaces between frames instead of scrolling to the top", async () => {
     const container = document.createElement("div");
     container.getBoundingClientRect = () => new DOMRect(0, 0, 400, 600);
